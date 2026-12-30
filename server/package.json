@@ -1,11 +1,12 @@
 {
   "name": "local-mcp-server",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "Secure Streamable HTTP MCP server for file access inside a single ALLOWED_ROOT directory",
   "type": "module",
   "scripts": {
     "build": "tsc",
+    "bundle:desktop": "node scripts/bundle-desktop.mjs",
     "start": "node dist/server.js",
     "test": "node scripts/test-mcp.mjs"
   },
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@types/express": "^5.0.2",
     "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
     "typescript": "^5.8.3"
   }
 }

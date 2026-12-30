@@ -17,6 +17,7 @@ dist/
 
 # Rust / Tauri
 target/
+/desktop/src-tauri/embedded/
 desktop/MCPStudioDesktop.exe
 *.exe.new
 

@@ -735,7 +735,9 @@
       await loadRemoteInfo(true);
       toast('Публичная ссылка готова');
     } catch (err) {
-      toast(String(err.message || err));
+      const msg = String(err.message || err);
+      renderTunnelStatus({ state: 'error', error: msg, message: msg });
+      toast(msg);
       loadRemoteInfo();
     }
   };
@@ -921,7 +923,7 @@
   });
 
   // --- Built-in Auto-Updater (native Rust curl + PowerShell self-replace) ---
-  let localVersion = { version: '1.6.0', build: 8 };
+  let localVersion = { version: '1.6.1', build: 9 };
   let availableUpdate = null;
   let updateCountdownTimer = null;
 
@@ -1019,18 +1021,35 @@
 
         // Auto-start local MCP server if it isn't running yet
         let alive = false;
-        try {
-          const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 1400);
-          const r = await fetch(`${config.serverUrl}/health`, { signal: ctrl.signal, cache: 'no-store' });
-          clearTimeout(t);
-          alive = r.ok;
-        } catch {}
+        const probeServer = async () => {
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 1400);
+            const r = await fetch(`${config.serverUrl}/api/auth/me`, {
+              headers: { Authorization: `Bearer ${config.apiKey}` },
+              signal: ctrl.signal,
+              cache: 'no-store',
+            });
+            clearTimeout(t);
+            if (!r.ok) return false;
+            const me = await r.json().catch(() => ({}));
+            return Boolean(me.authenticated);
+          } catch {
+            return false;
+          }
+        };
+        alive = await probeServer();
         if (!alive) {
-          toast('Запускаем MCP-сервер…');
+          toast('Запускаем встроенный MCP-сервер…');
           try {
             await invoke('start_local_server');
-            await new Promise((r) => setTimeout(r, 1500));
+            for (let i = 0; i < 10; i++) {
+              await new Promise((r) => setTimeout(r, 400));
+              if (await probeServer()) {
+                alive = true;
+                break;
+              }
+            }
           } catch (err) {
             toast(String(err));
           }

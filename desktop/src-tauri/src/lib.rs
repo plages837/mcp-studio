@@ -8,8 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-const APP_VERSION: &str = "1.6.0";
-const APP_BUILD: u32 = 8;
+const APP_VERSION: &str = "1.6.1";
+const APP_BUILD: u32 = 9;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,7 +28,103 @@ struct AppVersionInfo {
     build: u32,
 }
 
-fn find_server_dir() -> Option<PathBuf> {
+fn server_entry_rel(dir: &PathBuf) -> Option<&'static str> {
+    if dir.join("dist").join("server.js").is_file() {
+        Some("dist/server.js")
+    } else if dir.join("dist").join("server.cjs").is_file() {
+        Some("dist/server.cjs")
+    } else {
+        None
+    }
+}
+
+fn resolve_node_exe() -> Result<PathBuf, String> {
+    let mut probe = Command::new("node");
+    probe.arg("--version");
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        probe.creation_flags(CREATE_NO_WINDOW);
+    }
+    if probe.output().map(|o| o.status.success()).unwrap_or(false) {
+        return Ok(PathBuf::from("node"));
+    }
+    let mut fallbacks: Vec<PathBuf> = vec![
+        PathBuf::from(r"C:\Program Files\nodejs\node.exe"),
+        PathBuf::from(r"C:\Program Files (x86)\nodejs\node.exe"),
+    ];
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        fallbacks.push(PathBuf::from(local).join("Programs").join("nodejs").join("node.exe"));
+    }
+    for candidate in fallbacks {
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    Err("Не найден Node.js. Установите Node.js LTS (https://nodejs.org) и перезапустите MCP Studio.".to_string())
+}
+
+fn pick_free_port(preferred: u16) -> u16 {
+    for p in preferred..=3899 {
+        if std::net::TcpListener::bind(("127.0.0.1", p)).is_ok() {
+            return p;
+        }
+    }
+    preferred
+}
+
+#[cfg(has_embedded_server)]
+fn ensure_embedded_server() -> Result<PathBuf, String> {
+    let base = std::env::var("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("USERPROFILE").map(|h| PathBuf::from(h).join(".mcp-studio")))
+        .map_err(|_| "Не удалось определить папку данных пользователя".to_string())?;
+    let server_dir = base.join("MCPStudio").join("server");
+    let dist_dir = server_dir.join("dist");
+    let app_dir = server_dir.join("public").join("app");
+    let stamp_path = server_dir.join(".embedded-version");
+    let expected_stamp = format!("{APP_VERSION}-{APP_BUILD}");
+
+    let up_to_date = dist_dir.join("server.cjs").is_file()
+        && fs::read_to_string(&stamp_path)
+            .map(|s| s.trim() == expected_stamp)
+            .unwrap_or(false);
+    if up_to_date {
+        return Ok(server_dir);
+    }
+
+    fs::create_dir_all(&dist_dir)
+        .map_err(|e| format!("Не удалось создать папку сервера: {e}"))?;
+    fs::create_dir_all(&app_dir)
+        .map_err(|e| format!("Не удалось создать папку интерфейса: {e}"))?;
+
+    fs::write(
+        dist_dir.join("server.cjs"),
+        include_bytes!("../embedded/server.cjs"),
+    )
+    .map_err(|e| format!("Не удалось распаковать server.cjs: {e}"))?;
+
+    let assets: &[(&str, &[u8])] = &[
+        ("index.html", include_bytes!("../embedded/app/index.html")),
+        ("app.js", include_bytes!("../embedded/app/app.js")),
+        ("styles.css", include_bytes!("../embedded/app/styles.css")),
+        ("motion.js", include_bytes!("../embedded/app/motion.js")),
+        ("icon.svg", include_bytes!("../embedded/app/icon.svg")),
+        ("manifest.webmanifest", include_bytes!("../embedded/app/manifest.webmanifest")),
+        ("sw.js", include_bytes!("../embedded/app/sw.js")),
+    ];
+    for (name, bytes) in assets {
+        fs::write(app_dir.join(name), bytes)
+            .map_err(|e| format!("Не удалось распаковать {name}: {e}"))?;
+    }
+
+    fs::write(&stamp_path, expected_stamp)
+        .map_err(|e| format!("Не удалось сохранить версию встроенного сервера: {e}"))?;
+
+    Ok(server_dir)
+}
+
+fn find_server_dir() -> Result<PathBuf, String> {
     let mut candidates: Vec<PathBuf> = vec![
         PathBuf::from(r"..\server"),
         PathBuf::from(r"..\..\server"),
@@ -42,17 +138,33 @@ fn find_server_dir() -> Option<PathBuf> {
             candidates.push(dir.join(r"..\server"));
         }
     }
-    candidates
+    if let Some(found) = candidates
         .into_iter()
-        .find(|p| p.join("dist").join("server.js").is_file())
+        .find(|p| server_entry_rel(p).is_some())
+    {
+        return Ok(found);
+    }
+    #[cfg(has_embedded_server)]
+    {
+        return ensure_embedded_server();
+    }
+    #[cfg(not(has_embedded_server))]
+    {
+        Err("Не найдена папка server/dist/server.js".to_string())
+    }
 }
 
 fn ensure_local_env(server_dir: &PathBuf) -> Result<(), String> {
     if server_dir.join(".env").is_file() {
         return Ok(());
     }
-    let mut cmd = Command::new("node");
-    cmd.args(["dist/server.js", "--init-env"])
+    let node_exe = resolve_node_exe()?;
+    let entry = server_entry_rel(server_dir)
+        .ok_or_else(|| "Не найден файл запуска MCP-сервера".to_string())?;
+    let port = pick_free_port(3847);
+    let mut cmd = Command::new(node_exe);
+    cmd.args([entry, "--init-env"])
+        .env("MCP_INIT_PORT", port.to_string())
         .current_dir(server_dir);
     #[cfg(target_os = "windows")]
     {
@@ -164,8 +276,7 @@ fn get_app_version() -> AppVersionInfo {
 
 #[tauri::command]
 fn load_local_config() -> Result<LocalConfig, String> {
-    let server_dir = find_server_dir()
-        .ok_or_else(|| "Не найдена папка server/dist/server.js".to_string())?;
+    let server_dir = find_server_dir()?;
     ensure_local_env(&server_dir)?;
     let env_text = fs::read_to_string(server_dir.join(".env"))
         .map_err(|e| format!("Ошибка чтения .env: {e}"))?;
@@ -230,25 +341,26 @@ async fn pick_folder_dialog(app: tauri::AppHandle, initial: Option<String>) -> R
 
 #[tauri::command]
 fn start_local_server() -> Result<String, String> {
-    let server_dir = find_server_dir()
-        .ok_or_else(|| "Не найдена папка server/dist/server.js".to_string())?;
+    let server_dir = find_server_dir()?;
     ensure_local_env(&server_dir)?;
-    let mut cmd = Command::new("node");
-    cmd.arg("dist/server.js").current_dir(&server_dir);
+    let node_exe = resolve_node_exe()?;
+    let entry = server_entry_rel(&server_dir)
+        .ok_or_else(|| "Не найден файл запуска MCP-сервера".to_string())?;
+    let mut cmd = Command::new(node_exe);
+    cmd.arg(entry).current_dir(&server_dir);
     #[cfg(target_os = "windows")]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd.spawn()
-        .map_err(|e| format!("Не удалось запустить node dist/server.js: {e}"))?;
+        .map_err(|e| format!("Не удалось запустить MCP-сервер: {e}"))?;
     Ok("Сервер запускается...".to_string())
 }
 
 #[tauri::command]
 fn start_remote_tunnel() -> Result<String, String> {
-    let server_dir = find_server_dir()
-        .ok_or_else(|| "Не найдена папка server/.env".to_string())?;
+    let server_dir = find_server_dir()?;
     let env_text = fs::read_to_string(server_dir.join(".env")).unwrap_or_default();
 
     let mut ssh_host = std::env::var("SSH_TUNNEL_HOST").unwrap_or_default();

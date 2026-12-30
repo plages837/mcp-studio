@@ -4,7 +4,7 @@
 
 <br />
 
-[![Release v1.6.0](https://img.shields.io/badge/release-v1.6.0-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Release v1.6.1](https://img.shields.io/badge/release-v1.6.1-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-Tauri%20v2-22d3ee?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-a78bfa?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Zero VPS](https://img.shields.io/badge/VPS-не%20нужен-fbbf24?style=for-the-badge)](#быстрый-старт-за-3-шага)
@@ -12,7 +12,7 @@
 
 **Зачем?** Чтобы обычная веб-версия **Gemini** (`gemini.google.com`) могла читать и редактировать файлы вашего проекта прямо на компьютере — безопасно, наглядно и без аренды сервера.
 
-[Скачать v1.6.0](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
+[Скачать v1.6.1](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
 
 </div>
 
@@ -68,8 +68,8 @@ sequenceDiagram
 
 ### 1. Запустите MCP Studio
 
-- Скачайте **`MCPStudioDesktop.exe`** и (по желанию) **`MCPStudio.apk`** со страницы [Releases](https://github.com/plages837/mcp-studio/releases/latest).
-- При первом запуске сервер **сам создаст** файл `server/.env`, случайные криптоключи (`MCP_API_KEY`, `OAUTH_CLIENT_SECRET`) и папку `server/workspace/`.
+- Скачайте **один файл `MCPStudioDesktop.exe`** (и по желанию `MCPStudio.apk`) со страницы [Releases](https://github.com/plages837/mcp-studio/releases/latest). В Windows-файл **уже встроен MCP-сервер** — клонировать репозиторий не нужно (потребуется только установленный Node.js LTS).
+- При первом запуске из любой папки приложение **само распакует сервер** в `%LOCALAPPDATA%\MCPStudio\server`, создаст `.env`, случайные криптоключи (`MCP_API_KEY`, `OAUTH_CLIENT_SECRET`) и папку `workspace/`.
 
 ### 2. Дождитесь готовой ссылки
 
@@ -185,8 +185,13 @@ npm start
 
 #### Windows Desktop (`desktop/`)
 ```powershell
-# Нужен Rust + WebView2; если в пути есть пробелы, задайте CARGO_TARGET_DIR без пробелов
-cd desktop\src-tauri
+# 1. Соберите встроенный standalone-сервер (esbuild)
+cd server
+npm install
+npm run bundle:desktop
+
+# 2. Соберите самодостаточный MCPStudioDesktop.exe (нужен Rust + WebView2)
+cd ..\desktop\src-tauri
 cargo build --release --jobs 4
 ```
 
