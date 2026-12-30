@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/assets/hero-banner.svg" alt="MCP Studio — подключение локальных файлов к веб-версии Gemini за 1 клик" width="100%" />
+<img src="docs/assets/hero-banner.svg" alt="MCP Studio — подключение локальных файлов к веб-версии Gemini за 1 клик" width="100%" />
 
 <br />
 
@@ -40,7 +40,7 @@
 
 ## Как это работает
 
-<img src="./docs/assets/how-it-works.svg" alt="Схема работы MCP Studio: Gemini Web — авто-туннель HTTPS — MCP Studio на ПК — контроль на ПК и телефоне" width="100%" />
+<img src="docs/assets/how-it-works.svg" alt="Схема работы MCP Studio: Gemini Web — авто-туннель HTTPS — MCP Studio на ПК — контроль на ПК и телефоне" width="100%" />
 
 ```mermaid
 sequenceDiagram
@@ -109,7 +109,7 @@ https://xxxx-xxxx.trycloudflare.com/mcp/turbo
 
 ## Режимы доступа
 
-<img src="./docs/assets/permission-modes.svg" alt="Режимы доступа Default, Auto и Turbo" width="100%" />
+<img src="docs/assets/permission-modes.svg" alt="Режимы доступа Default, Auto и Turbo" width="100%" />
 
 | Режим | Remote URL | Чтение | Правки | Команды (allowlist) | Когда выбрать |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -147,7 +147,7 @@ https://xxxx-xxxx.trycloudflare.com/mcp/turbo
 
 ## Безопасность и изоляция
 
-<img src="./docs/assets/security-sandbox.svg" alt="Песочница безопасности MCP Studio: что разрешено и что заблокировано" width="100%" />
+<img src="docs/assets/security-sandbox.svg" alt="Песочница безопасности MCP Studio: что разрешено и что заблокировано" width="100%" />
 
 - Сервер слушает **только `127.0.0.1:3847`** — наружу открывается только зашифрованный HTTPS-туннель.
 - Все пути нормализуются через `realpath` — выход через `..`, симлинки и junction невозможен.
