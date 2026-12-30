@@ -1,0 +1,19 @@
+{
+  "name": "MCP Studio — Control Center",
+  "short_name": "MCP Studio",
+  "description": "Управление папкой, режимами Default / Auto / Turbo и motion-аналитикой правок Gemini",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

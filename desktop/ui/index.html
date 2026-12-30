@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MCP Studio</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-mode="auto">
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div id="appView" class="app-shell">
+    <header class="topbar glass">
+      <div class="brand-row compact">
+        <img src="./icon.svg" alt="" class="brand-icon sm">
+        <span class="app-title">MCP Studio</span>
+        <span id="connStatus" class="conn-pill offline">
+          <span class="conn-dot"></span>
+          <span class="conn-text">Подключение…</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button id="checkUpdateBtn" class="btn-ghost sm" title="Проверить обновления">v1.5.0</button>
+        <button id="startSrvBtn" class="btn-primary sm" hidden>Запустить сервер</button>
+        <span id="modeBadge" class="mode-badge auto">AUTO</span>
+      </div>
+    </header>
+
+    <div id="updateBanner" class="update-banner glass" hidden>
+      <div>
+        <strong id="updateTitle">Доступно обновление</strong>
+        <p id="updateNotes" class="muted tiny"></p>
+      </div>
+      <div class="filter-row">
+        <button id="cancelUpdateBtn" class="btn-ghost xs" hidden>Позже</button>
+        <button id="installUpdateBtn" class="btn-emerald xs">Обновить</button>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <!-- Left Column: 3 clean focused cards -->
+      <div class="col-main">
+        <!-- 1. Live Activity -->
+        <section class="panel glass panel-accent">
+          <div class="panel-head tight">
+            <h2>Активность</h2>
+            <button id="clearBtn" class="btn-ghost xs">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              Очистить
+            </button>
+          </div>
+          <div class="motion-stage">
+            <canvas id="motionCanvas"></canvas>
+            <div class="motion-overlay">
+              <span class="legend-chip add"><i class="dot"></i>+<span id="legendAdded">0</span></span>
+              <span class="legend-chip del"><i class="dot"></i>−<span id="legendRemoved">0</span></span>
+            </div>
+            <div id="motionTicker" class="motion-ticker">Готов к работе — ждём команд Gemini</div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card add">
+              <span class="kpi-label">Добавлено</span>
+              <strong id="kpiAdded" class="kpi-value">+0</strong>
+            </div>
+            <div class="kpi-card del">
+              <span class="kpi-label">Убрано</span>
+              <strong id="kpiRemoved" class="kpi-value">−0</strong>
+            </div>
+            <div class="kpi-card neutral">
+              <span class="kpi-label">Файлов</span>
+              <strong id="kpiFiles" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card accent">
+              <span class="kpi-label">Действий</span>
+              <strong id="kpiCalls" class="kpi-value">0</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Unified Folder & Access Control -->
+        <section class="panel glass panel-accent">
+          <div class="panel-head tight">
+            <h2>Доступ и папка</h2>
+            <span class="muted tiny">что разрешено Gemini</span>
+          </div>
+
+          <div class="folder-hero">
+            <div class="folder-hero-icon">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div style="min-width:0">
+              <div id="currentRootName" class="folder-hero-name">Загрузка…</div>
+              <code id="currentRootText" class="folder-hero-path">—</code>
+            </div>
+            <button id="nativePickBtn" class="btn-primary xs">Выбрать…</button>
+          </div>
+          <div id="quickFolders" class="chip-row"></div>
+
+          <div class="section-divider"></div>
+
+          <div class="mode-switch" role="radiogroup" aria-label="Режим доступа">
+            <div id="modeThumb" class="mode-thumb"></div>
+            <button type="button" class="mode-option" data-mode="default" role="radio" aria-checked="false">
+              <div class="mode-option-stack">
+                <span class="mode-option-top">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  Default
+                </span>
+                <span class="mode-option-sub">Спросить</span>
+              </div>
+            </button>
+            <button type="button" class="mode-option active" data-mode="auto" role="radio" aria-checked="true">
+              <div class="mode-option-stack">
+                <span class="mode-option-top">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+                  Auto
+                </span>
+                <span class="mode-option-sub">Умный</span>
+              </div>
+            </button>
+            <button type="button" class="mode-option" data-mode="turbo" role="radio" aria-checked="false">
+              <div class="mode-option-stack">
+                <span class="mode-option-top">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  Turbo
+                </span>
+                <span class="mode-option-sub">Полный</span>
+              </div>
+            </button>
+          </div>
+          <div class="perm-matrix" aria-label="Что разрешено">
+            <div class="perm-pill">
+              <span class="perm-pill-top"><i id="permReadDot" class="perm-dot"></i>Чтение</span>
+              <span id="permReadVal" class="perm-val">Авто</span>
+            </div>
+            <div class="perm-pill">
+              <span class="perm-pill-top"><i id="permEditDot" class="perm-dot"></i>Правки</span>
+              <span id="permEditVal" class="perm-val">Авто</span>
+            </div>
+            <div class="perm-pill">
+              <span class="perm-pill-top"><i id="permCmdDot" class="perm-dot warn"></i>Команды</span>
+              <span id="permCmdVal" class="perm-val">Чтение авто</span>
+            </div>
+          </div>
+          <p id="modeHint" class="mode-hint">Файлы редактируются сразу; запуск тестов и сборки — с вашего разрешения.</p>
+          <div id="sessionApprovedRow" class="session-approved-row" hidden>
+            <span id="sessionApprovedText">Разрешено на сессию: —</span>
+            <button type="button" id="resetSessionApprovalsBtn" class="btn-ghost xs">Сбросить</button>
+          </div>
+        </section>
+
+        <!-- 3. Gemini Composer -->
+        <section class="panel glass panel-accent">
+          <div class="panel-head tight">
+            <h2>Написать в Gemini</h2>
+            <span id="composerStyleBadge" class="style-pill">Карточка ChatGPT</span>
+          </div>
+          <div class="quick-task-row">
+            <button type="button" class="task-chip" data-quick-task="Проверь проект на ошибки и предложи конкретные исправления.">Найти баги</button>
+            <button type="button" class="task-chip" data-quick-task="Кратко объясни структуру проекта и главные файлы.">Объяснить код</button>
+            <button type="button" class="task-chip" data-quick-task="Улучши интерфейс, сделай его чище и понятнее.">Улучшить UI</button>
+          </div>
+          <div class="composer-box">
+            <textarea id="geminiInput" class="composer-input" rows="2" placeholder="Опишите задачу… (Ctrl+Enter — скопировать и открыть Gemini)"></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <button type="button" id="includePromptChip" class="toggle-chip active">+ Промпт и права</button>
+              </div>
+              <div class="composer-right">
+                <button type="button" id="copyTaskBtn" class="btn-ghost xs">Копировать</button>
+                <button type="button" id="openGeminiBtn" class="btn-emerald xs">Открыть Gemini →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: 4 focused tabs (1 clear purpose each) -->
+      <div class="col-side">
+        <div class="desk-tabs glass" role="tablist">
+          <button type="button" class="desk-tab active" data-pane="files" role="tab">Файлы <span id="filesCountBadge" class="tab-count">0</span></button>
+          <button type="button" class="desk-tab" data-pane="connect" role="tab">Подключение</button>
+          <button type="button" class="desk-tab" data-pane="prompt" role="tab">Промпт</button>
+          <button type="button" class="desk-tab" data-pane="keys" role="tab">Ключи</button>
+        </div>
+
+        <!-- Tab 1: Files & History -->
+        <section class="panel glass desk-pane" data-pane="files">
+          <div class="sub-tabs" role="tablist">
+            <button type="button" class="sub-tab active" data-sub="changes">Изменения <span id="subFilesCount" class="tab-count">0</span></button>
+            <button type="button" class="sub-tab" data-sub="history">История</button>
+          </div>
+
+          <div class="sub-pane" data-sub="changes">
+            <div id="filesList" class="files-list">
+              <div class="empty-state">Изменённых файлов пока нет.<br>Когда Gemini отредактирует файл, здесь появится карточка правок.</div>
+            </div>
+          </div>
+
+          <div class="sub-pane" data-sub="history" hidden>
+            <div class="filter-row" style="margin-bottom:10px">
+              <button class="filter-chip active" data-filter="all">Все</button>
+              <button class="filter-chip" data-filter="edit">Правки</button>
+              <button class="filter-chip" data-filter="read">Чтение</button>
+              <button class="filter-chip" data-filter="cmd">Команды</button>
+            </div>
+            <div id="activityList" class="activity-list">
+              <div class="empty-state">Действия Gemini появятся здесь в реальном времени.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: 3-step Gemini Connection Wizard -->
+        <section class="panel glass desk-pane" data-pane="connect" hidden>
+          <div class="panel-head tight">
+            <h2>Подключение к Gemini</h2>
+            <button id="refreshRemoteBtn" class="btn-ghost xs">Проверить</button>
+          </div>
+
+          <div class="step-list">
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">1</span>
+                <div>
+                  <div class="step-title">Связь с интернетом</div>
+                  <div class="step-sub">HTTPS-туннель до вашего ПК</div>
+                </div>
+              </div>
+              <div class="tunnel-bar" style="margin-bottom:0">
+                <div id="tunnelStatus" class="tunnel-status offline">
+                  <span class="conn-dot"></span>
+                  <span id="tunnelStatusText">Проверка связи…</span>
+                </div>
+                <button id="startTunnelBtn" class="btn-emerald xs">Запустить</button>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">2</span>
+                <div>
+                  <div class="step-title">Скопируйте адрес MCP для Gemini</div>
+                  <div class="step-sub">В настройках Gemini → Connectors → Custom</div>
+                </div>
+              </div>
+              <div id="remoteUrlList" class="remote-url-list">
+                <div class="empty-state">Загрузка адресов…</div>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">3</span>
+                <div>
+                  <div class="step-title">Введите данные OAuth 2.0</div>
+                  <div class="step-sub">Если Gemini попросит Client ID и Secret</div>
+                </div>
+              </div>
+              <div class="cred-grid" style="margin-bottom:10px">
+                <div class="cred-row">
+                  <div style="min-width:0">
+                    <span class="cred-label">Client ID</span>
+                    <code id="oauthClientIdText" class="cred-val">—</code>
+                  </div>
+                  <button id="copyClientIdBtn" class="btn-ghost xs">Копия</button>
+                </div>
+                <div class="cred-row">
+                  <div style="min-width:0">
+                    <span class="cred-label">Client Secret</span>
+                    <code id="oauthClientSecretText" class="cred-val">••••••••••••••••</code>
+                  </div>
+                  <div class="cred-btns">
+                    <button id="toggleSecretBtn" class="btn-ghost xs">Показать</button>
+                    <button id="copySecretBtn" class="btn-ghost xs">Копия</button>
+                  </div>
+                </div>
+              </div>
+              <button id="copyGeminiPromptBtn" class="btn-emerald full">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Копировать готовый промпт
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Dedicated Spacious Prompt Customizer -->
+        <section class="panel glass desk-pane" data-pane="prompt" hidden>
+          <div class="panel-head tight">
+            <h2>Настройка промпта</h2>
+            <span class="muted tiny">сохраняется на сервере</span>
+          </div>
+
+          <div class="prompt-customizer" style="margin-top:0;padding-top:0;border-top:0">
+            <div class="prompt-row">
+              <span class="remote-section-label" style="margin:0">Формат отчёта об изменениях</span>
+              <div class="seg-mini">
+                <button type="button" class="seg-mini-btn active" data-pstyle="card">Карточка ChatGPT</button>
+                <button type="button" class="seg-mini-btn" data-pstyle="compact">Таблица</button>
+              </div>
+            </div>
+            <div class="prompt-row">
+              <div class="prompt-checks">
+                <label><input type="checkbox" id="pcAutoCard" checked> Авто-карточка</label>
+                <label><input type="checkbox" id="pcIncludePerms" checked> Права и папка</label>
+              </div>
+              <div class="seg-mini">
+                <button type="button" class="seg-mini-btn active" data-plang="ru">RU</button>
+                <button type="button" class="seg-mini-btn" data-plang="en">EN</button>
+              </div>
+            </div>
+            <div class="prompt-field">
+              <label for="pcSystemPrefix">Кем должен быть Gemini (системный промпт)</label>
+              <textarea id="pcSystemPrefix" class="prompt-textarea" rows="3"></textarea>
+            </div>
+            <div class="prompt-field">
+              <label for="pcCustomRules">Ваши правила</label>
+              <textarea id="pcCustomRules" class="prompt-textarea" rows="3" placeholder="Например: отвечай коротко, пиши комментарии на русском, не меняй дизайн без спроса…"></textarea>
+            </div>
+            <div id="promptCardPreview" class="chatgpt-card-preview">
+              <strong>🧾 Карточка изменений (превью ChatGPT)</strong>
+              <div class="preview-row"><span>app.ts · ✏️ Изменён</span><span><span class="add">+14</span> <span class="del">−3</span> 🟩🟩🟩🟩🟥</span></div>
+              <div class="preview-row"><span>Итого: 1 файл</span><span><span class="add">+14</span> · <span class="del">−3</span></span></div>
+            </div>
+            <div class="filter-row">
+              <button type="button" id="savePromptCfgBtn" class="btn-emerald sm">Сохранить промпт</button>
+              <button type="button" id="resetPromptCfgBtn" class="btn-ghost sm">Сбросить</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Phone Pairing & Keys -->
+        <section class="panel glass desk-pane" data-pane="keys" hidden>
+          <div class="pair-hero">
+            <div class="panel-head tight" style="margin-bottom:0">
+              <h2 style="font-size:13.5px">Подключить телефон</h2>
+              <button id="pairCodeBtn" class="btn-emerald xs">Показать код</button>
+            </div>
+            <ol class="pair-steps">
+              <li>Откройте приложение <b>MCP Studio</b> на телефоне</li>
+              <li>Нажмите <b>«Показать код»</b> выше</li>
+              <li>Введите 6 цифр — телефон подключится за секунду</li>
+            </ol>
+            <div id="pairBox" class="pair-box" style="margin-bottom:0" hidden>
+              <span class="muted tiny">Код действует 5 минут</span>
+              <strong id="pairCodeText" class="pair-code">000000</strong>
+            </div>
+          </div>
+
+          <div class="panel-head tight">
+            <h2>Ключи доступа</h2>
+            <button id="newKeyBtn" class="btn-primary xs">+ Новый ключ</button>
+          </div>
+          <div id="keysList" class="keys-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="approvalOverlay" class="approval-overlay" hidden>
+    <div class="approval-card glass">
+      <div class="approval-progress"><div id="approvalBar" class="approval-bar"></div></div>
+      <span class="approval-kicker">Нужно разрешение</span>
+      <h3 id="approvalTitle">Действие</h3>
+      <code id="approvalTarget" class="approval-target"></code>
+      <div id="approvalStats" class="approval-stats" hidden></div>
+      <div class="approval-actions">
+        <button id="denyBtn" class="btn-deny">Отклонить</button>
+        <button id="approveBtn" class="btn-approve">Разрешить</button>
+        <button id="approveSessionBtn" class="btn-session">На сессию</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./motion.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

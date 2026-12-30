@@ -1,0 +1,40 @@
+# Secrets & local runtime state
+.env
+*.env
+!.env.example
+/server/data/
+*.log
+
+# Binaries
+*.exe
+*.exe.new
+/server/bin/
+
+# Node / TypeScript
+node_modules/
+dist/
+
+# Rust / Tauri
+target/
+desktop/MCPStudioDesktop.exe
+*.exe.new
+
+# Android / Gradle
+android/local.properties
+.gradle/
+build/
+app/build/
+.idea/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Published binaries (attached via GitHub Releases)
+server/public/app/MCPStudioDesktop.exe
+server/public/app/MCPStudio.apk
+server/public/app/version.json
+
+# OS
+.DS_Store
+Thumbs.db
