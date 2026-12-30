@@ -47,6 +47,8 @@
     quickFolders: [],
   };
   let remoteInfo = null;
+  let tunnelState = { state: 'stopped', provider: 'cloudflare', publicUrl: null, message: null, error: null };
+  let lastTunnelPublicUrl = null;
   let secretRevealed = false;
   let includePromptInTask = true;
   let promptConfig = {
@@ -351,43 +353,95 @@
     }
   }
 
-  async function probeTunnelStatus() {
+  function renderTunnelStatus(tunnel) {
+    if (tunnel) tunnelState = { ...tunnelState, ...tunnel };
     const statusEl = $('tunnelStatus');
     const textEl = $('tunnelStatusText');
     const startBtn = $('startTunnelBtn');
-    const base = (remoteInfo?.publicBaseUrl || config.publicUrl || '').replace(/\/+$/, '');
-    if (!base || base.includes('127.0.0.1') || base.includes('localhost')) {
-      statusEl.className = 'tunnel-status offline';
-      textEl.textContent = 'Туннель не настроен (PUBLIC_BASE_URL в .env)';
-      startBtn.hidden = !invoke;
-      return;
-    }
-    try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 4500);
-      const r = await fetch(`${base}/health`, { signal: ctrl.signal, cache: 'no-store' });
-      clearTimeout(t);
-      if (r.ok) {
-        statusEl.className = 'tunnel-status online';
+    const stopBtn = $('stopTunnelBtn');
+    const linkBox = $('tunnelLinkBox');
+    const urlText = $('tunnelUrlText');
+    const hintText = $('tunnelHintText');
+    const quickBtn = $('quickLinkBtn');
+
+    const st = tunnelState.state || 'stopped';
+    const base = (tunnelState.publicUrl || '').replace(/\/+$/, '');
+    const isPublicOnline = st === 'online' && Boolean(base) && !base.includes('127.0.0.1') && !base.includes('localhost');
+    const readyGeminiUrl = isPublicOnline ? `${base}/mcp/turbo` : '';
+
+    if (statusEl && textEl) {
+      if (st === 'online' && isPublicOnline) {
         let host = base;
         try { host = new URL(base).host; } catch {}
-        textEl.textContent = `В сети · ${host}`;
-        startBtn.hidden = true;
-        return;
+        statusEl.className = 'tunnel-status online';
+        textEl.textContent = tunnelState.provider === 'custom'
+          ? `Свой домен · ${host}`
+          : `Порт открыт · ${host}`;
+      } else if (st === 'downloading') {
+        statusEl.className = 'tunnel-status busy';
+        textEl.textContent = tunnelState.message || 'Загружаем cloudflared…';
+      } else if (st === 'starting') {
+        statusEl.className = 'tunnel-status busy';
+        textEl.textContent = tunnelState.message || 'Открываем порт…';
+      } else if (st === 'error') {
+        statusEl.className = 'tunnel-status offline';
+        textEl.textContent = tunnelState.error || tunnelState.message || 'Ошибка туннеля';
+      } else {
+        statusEl.className = 'tunnel-status offline';
+        textEl.textContent = tunnelState.message || 'Порт закрыт';
       }
-    } catch {}
-    statusEl.className = 'tunnel-status offline';
-    textEl.textContent = 'Нет связи — нажмите «Запустить»';
-    startBtn.hidden = !invoke;
+    }
+
+    if (startBtn) {
+      const busy = st === 'downloading' || st === 'starting';
+      startBtn.hidden = st === 'online';
+      startBtn.disabled = busy;
+      startBtn.textContent = busy ? 'Запуск…' : 'Открыть порт';
+    }
+    if (stopBtn) {
+      stopBtn.hidden = !(st === 'online' && tunnelState.provider !== 'custom') && st !== 'starting';
+    }
+    if (linkBox && urlText) {
+      linkBox.hidden = !isPublicOnline;
+      urlText.textContent = readyGeminiUrl || '—';
+      urlText.title = readyGeminiUrl;
+    }
+    if (hintText) {
+      if (isPublicOnline && tunnelState.provider === 'cloudflare') {
+        hintText.textContent = 'Бесплатная ссылка Cloudflare активна. Скопируйте её в Gemini → Connectors → Custom.';
+      } else if (isPublicOnline && tunnelState.provider === 'custom') {
+        hintText.textContent = 'Активен ваш постоянный PUBLIC_BASE_URL из server/.env.';
+      } else if (st === 'downloading') {
+        hintText.textContent = 'Скачивается официальный бинарник Cloudflare (~30 МБ). Нужно только один раз.';
+      } else if (st === 'error' && tunnelState.error) {
+        hintText.textContent = tunnelState.error;
+      } else {
+        hintText.textContent = 'При первом запуске встроенный Cloudflare Tunnel сам скачается (~30 МБ) и выдаст защищённую ссылку.';
+      }
+    }
+    if (quickBtn) {
+      quickBtn.hidden = !isPublicOnline;
+      quickBtn.dataset.url = readyGeminiUrl;
+    }
+
+    if (base !== lastTunnelPublicUrl) {
+      lastTunnelPublicUrl = base;
+      if (remoteInfo) {
+        loadRemoteInfo(true);
+      }
+    }
   }
 
-  async function loadRemoteInfo() {
+  async function loadRemoteInfo(skipTunnelRefresh = false) {
     try {
       remoteInfo = await api('/api/remote-info');
       if (remoteInfo.promptConfig) renderPromptConfigForm(remoteInfo.promptConfig);
+      if (remoteInfo.tunnel && !skipTunnelRefresh) {
+        lastTunnelPublicUrl = (remoteInfo.tunnel.publicUrl || '').replace(/\/+$/, '');
+        renderTunnelStatus(remoteInfo.tunnel);
+      }
       renderRemotePanel();
     } catch {}
-    probeTunnelStatus();
   }
 
   function renderPromptConfigForm(cfg, force = false) {
@@ -633,6 +687,8 @@
         showApproval(data);
       } else if (type === 'approval_resolved') {
         if (activeApprovalId === data.id) hideApproval();
+      } else if (type === 'tunnel') {
+        renderTunnelStatus(data);
       }
     } catch {}
   }
@@ -672,14 +728,35 @@
 
   $('refreshRemoteBtn').onclick = () => loadRemoteInfo();
   $('startTunnelBtn').onclick = async () => {
-    if (!invoke) return;
     try {
-      const msg = await invoke('start_remote_tunnel');
-      toast(msg);
-      setTimeout(probeTunnelStatus, 2500);
-      setTimeout(probeTunnelStatus, 6000);
-    } catch (err) { toast(String(err)); }
+      renderTunnelStatus({ state: 'starting', message: 'Открываем порт…', error: null });
+      const res = await api('/api/tunnel/start', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo(true);
+      toast('Публичная ссылка готова');
+    } catch (err) {
+      toast(String(err.message || err));
+      loadRemoteInfo();
+    }
   };
+  $('stopTunnelBtn')?.addEventListener('click', async () => {
+    try {
+      const res = await api('/api/tunnel/stop', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo(true);
+      toast('Публичный порт закрыт');
+    } catch (err) {
+      toast(String(err.message || err));
+    }
+  });
+  $('copyTunnelUrlBtn')?.addEventListener('click', () => {
+    const url = tunnelState.publicUrl ? `${tunnelState.publicUrl.replace(/\/+$/, '')}/mcp/turbo` : '';
+    copyText(url, 'Ссылка для Gemini скопирована');
+  });
+  $('quickLinkBtn')?.addEventListener('click', () => {
+    const url = $('quickLinkBtn')?.dataset?.url || '';
+    copyText(url, 'Ссылка для Gemini скопирована');
+  });
   $('copyClientIdBtn').onclick = () => copyText(remoteInfo?.oauthClientId, 'Client ID скопирован');
   $('toggleSecretBtn').onclick = () => {
     secretRevealed = !secretRevealed;
@@ -844,7 +921,7 @@
   });
 
   // --- Built-in Auto-Updater (native Rust curl + PowerShell self-replace) ---
-  let localVersion = { version: '1.5.0', build: 7 };
+  let localVersion = { version: '1.6.0', build: 8 };
   let availableUpdate = null;
   let updateCountdownTimer = null;
 
@@ -939,6 +1016,25 @@
         $('checkUpdateBtn').textContent = `v${localVersion.version}`;
         config = await invoke('load_local_config');
         renderRootDisplay(config.allowedRoot);
+
+        // Auto-start local MCP server if it isn't running yet
+        let alive = false;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 1400);
+          const r = await fetch(`${config.serverUrl}/health`, { signal: ctrl.signal, cache: 'no-store' });
+          clearTimeout(t);
+          alive = r.ok;
+        } catch {}
+        if (!alive) {
+          toast('Запускаем MCP-сервер…');
+          try {
+            await invoke('start_local_server');
+            await new Promise((r) => setTimeout(r, 1500));
+          } catch (err) {
+            toast(String(err));
+          }
+        }
       }
       connectSSELoop();
       setTimeout(() => checkForUpdates(false), 1800);

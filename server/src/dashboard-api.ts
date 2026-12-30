@@ -8,6 +8,7 @@ import { getRequestBaseUrl, type OAuthConfig } from './oauth.js';
 import type { RuntimeManager } from './runtime.js';
 import { timingSafeEqualStr } from './security.js';
 import { ALLOWLISTED_COMMANDS, buildGeminiPrompt, buildPermissionPolicy } from './tools.js';
+import type { TunnelManager } from './tunnel.js';
 
 const UI_COOKIE_NAME = 'mcp_ui_session';
 const SESSION_TTL_MS = 30 * 86_400_000;
@@ -243,7 +244,8 @@ export function mountDashboardApi(
   runtime: RuntimeManager,
   oauthCfg: OAuthConfig,
   keyManager: KeyManager,
-  projectDir: string
+  projectDir: string,
+  tunnelManager: TunnelManager
 ): void {
   const sessionStore = new UiSessionStore(path.join(projectDir, 'data'));
 
@@ -358,6 +360,11 @@ export function mountDashboardApi(
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
     runtime.addSseClient(res);
+    try {
+      res.write(`event: tunnel\ndata: ${JSON.stringify(tunnelManager.getStatus())}\n\n`);
+    } catch {
+      // ignore closed socket
+    }
     req.on('close', () => {
       res.end();
     });
@@ -445,6 +452,30 @@ export function mountDashboardApi(
     res.json({ ok: true });
   });
 
+  app.get('/api/tunnel/status', requireUiAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ tunnel: tunnelManager.getStatus() });
+  });
+
+  app.post('/api/tunnel/start', requireUiAuth, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const tunnel = await tunnelManager.start();
+      res.json({ ok: true, tunnel });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : String(err),
+        tunnel: tunnelManager.getStatus(),
+      });
+    }
+  });
+
+  app.post('/api/tunnel/stop', requireUiAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const tunnel = tunnelManager.stop();
+    res.json({ ok: true, tunnel });
+  });
+
   app.get('/api/remote-info', requireUiAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const publicBaseUrl = getRequestBaseUrl(req, oauthCfg.publicBaseUrl);
@@ -473,6 +504,7 @@ export function mountDashboardApi(
       },
       promptConfig: runtime.getPromptConfig(),
       geminiPrompt,
+      tunnel: tunnelManager.getStatus(),
     });
   });
 

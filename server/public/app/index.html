@@ -237,6 +237,33 @@
               <div class="step-head">
                 <span class="step-num">1</span>
                 <div>
+                  <div class="step-title">Публичная ссылка (авто-туннель HTTPS)</div>
+                  <div class="step-sub">Порт открывается сам — VPS не нужен</div>
+                </div>
+              </div>
+              <div class="tunnel-bar" style="margin-bottom:0">
+                <div id="tunnelStatus" class="tunnel-status offline">
+                  <span class="conn-dot"></span>
+                  <span id="tunnelStatusText">Проверка туннеля…</span>
+                </div>
+                <div class="tunnel-actions">
+                  <button id="startTunnelBtn" class="btn-emerald xs">Открыть порт</button>
+                  <button id="stopTunnelBtn" class="btn-ghost xs" hidden>Остановить</button>
+                </div>
+              </div>
+              <div id="tunnelLinkBox" class="tunnel-link-box" hidden>
+                <div class="tunnel-link-meta">
+                  <span class="tunnel-link-label">Ссылка для Gemini (Turbo)</span>
+                  <code id="tunnelUrlText" class="tunnel-link-code">—</code>
+                </div>
+                <button id="copyTunnelUrlBtn" class="btn-emerald xs">Копия</button>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-num">2</span>
+                <div>
                   <div class="step-title">Скопируйте адрес MCP</div>
                   <div class="step-sub">Gemini → Connectors → Custom</div>
                 </div>
@@ -248,7 +275,7 @@
 
             <div class="step-card">
               <div class="step-head">
-                <span class="step-num">2</span>
+                <span class="step-num">3</span>
                 <div>
                   <div class="step-title">Данные OAuth 2.0</div>
                   <div class="step-sub">Если Gemini попросит Client ID и Secret</div>

@@ -213,10 +213,56 @@
     }
   }
 
+  let tunnelState = { state: 'stopped', provider: 'cloudflare', publicUrl: null, message: null, error: null };
+
+  function renderTunnelStatus(tunnel) {
+    if (tunnel) tunnelState = { ...tunnelState, ...tunnel };
+    const statusEl = $('tunnelStatus');
+    const textEl = $('tunnelStatusText');
+    const startBtn = $('startTunnelBtn');
+    const stopBtn = $('stopTunnelBtn');
+    const linkBox = $('tunnelLinkBox');
+    const urlText = $('tunnelUrlText');
+    const st = tunnelState.state || 'stopped';
+    const base = (tunnelState.publicUrl || '').replace(/\/+$/, '');
+    const isOnline = st === 'online' && Boolean(base) && !base.includes('127.0.0.1') && !base.includes('localhost');
+    if (statusEl && textEl) {
+      if (isOnline) {
+        let host = base;
+        try { host = new URL(base).host; } catch {}
+        statusEl.className = 'tunnel-status online';
+        textEl.textContent = `Порт открыт · ${host}`;
+      } else if (st === 'downloading' || st === 'starting') {
+        statusEl.className = 'tunnel-status busy';
+        textEl.textContent = tunnelState.message || 'Открываем порт…';
+      } else if (st === 'error') {
+        statusEl.className = 'tunnel-status offline';
+        textEl.textContent = tunnelState.error || 'Ошибка туннеля';
+      } else {
+        statusEl.className = 'tunnel-status offline';
+        textEl.textContent = tunnelState.message || 'Порт закрыт';
+      }
+    }
+    if (startBtn) {
+      const busy = st === 'downloading' || st === 'starting';
+      startBtn.hidden = st === 'online';
+      startBtn.disabled = busy;
+      startBtn.textContent = busy ? 'Запуск…' : 'Открыть порт';
+    }
+    if (stopBtn) {
+      stopBtn.hidden = !(st === 'online' && tunnelState.provider !== 'custom') && st !== 'starting';
+    }
+    if (linkBox && urlText) {
+      linkBox.hidden = !isOnline;
+      urlText.textContent = isOnline ? `${base}/mcp/turbo` : '—';
+    }
+  }
+
   async function loadRemoteInfo() {
     try {
       remoteInfo = await api('/api/remote-info');
       if (remoteInfo.promptConfig) renderPromptConfigForm(remoteInfo.promptConfig);
+      if (remoteInfo.tunnel) renderTunnelStatus(remoteInfo.tunnel);
       renderRemotePanel();
     } catch {}
   }
@@ -547,6 +593,14 @@
         if (activeApprovalId === id) hideApproval();
       } catch {}
     });
+
+    sse.addEventListener('tunnel', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        renderTunnelStatus(data);
+        loadRemoteInfo();
+      } catch {}
+    });
   }
 
   async function loadBrowse(targetPath) {
@@ -865,6 +919,30 @@
   });
 
   $('refreshRemoteBtn')?.addEventListener('click', () => loadRemoteInfo());
+  $('startTunnelBtn')?.addEventListener('click', async () => {
+    try {
+      renderTunnelStatus({ state: 'starting', message: 'Открываем порт…', error: null });
+      const res = await api('/api/tunnel/start', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo();
+      toast('Публичная ссылка готова');
+    } catch (err) {
+      toast(String(err.message || err));
+      loadRemoteInfo();
+    }
+  });
+  $('stopTunnelBtn')?.addEventListener('click', async () => {
+    try {
+      const res = await api('/api/tunnel/stop', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo();
+      toast('Порт закрыт');
+    } catch (err) { toast(String(err.message || err)); }
+  });
+  $('copyTunnelUrlBtn')?.addEventListener('click', () => {
+    const url = tunnelState.publicUrl ? `${tunnelState.publicUrl.replace(/\/+$/, '')}/mcp/turbo` : '';
+    copyText(url, 'Ссылка для Gemini скопирована');
+  });
   $('copyClientIdBtn')?.addEventListener('click', () => copyText(remoteInfo?.oauthClientId, 'Client ID скопирован'));
   $('toggleSecretBtn')?.addEventListener('click', () => {
     secretRevealed = !secretRevealed;

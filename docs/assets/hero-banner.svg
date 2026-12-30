@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="MCP Studio — подключение локальных файлов к веб-версии Gemini без VPS">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="50%" stop-color="#0b1222"/>
+      <stop offset="100%" stop-color="#08161a"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="16%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowEmerald" cx="84%" cy="74%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="55%" cy="10%" r="40%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#cffafe"/>
+      <stop offset="100%" stop-color="#6ee7b7"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="360" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#grid)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#glowCyan)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#glowEmerald)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#glowViolet)"/>
+  <rect x="1" y="1" width="1198" height="358" rx="27" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2"/>
+
+  <!-- Decorative right-side live wave card -->
+  <g transform="translate(830, 58)">
+    <rect width="312" height="244" rx="20" fill="url(#cardGlass)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="5" fill="#fb7185" opacity="0.85"/>
+    <circle cx="42" cy="24" r="5" fill="#fbbf24" opacity="0.85"/>
+    <circle cx="60" cy="24" r="5" fill="#34d399" opacity="0.85"/>
+    <rect x="174" y="14" width="118" height="20" rx="10" fill="#34d399" fill-opacity="0.16" stroke="#34d399" stroke-opacity="0.45"/>
+    <circle cx="188" cy="24" r="3.5" fill="#34d399"/>
+    <text x="198" y="28" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#a7f3d0">HTTPS ONLINE</text>
+
+    <!-- Motion wave -->
+    <rect x="18" y="52" width="276" height="86" rx="12" fill="#060b16" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.08"/>
+    <path d="M 28 112 C 62 72, 92 128, 126 92 C 160 58, 196 116, 232 82 C 254 64, 272 78, 286 70" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 28 112 C 62 72, 92 128, 126 92 C 160 58, 196 116, 232 82 C 254 64, 272 78, 286 70 L 286 130 L 28 130 Z" fill="#34d399" fill-opacity="0.11"/>
+    <path d="M 28 120 C 70 110, 108 126, 152 108 C 194 94, 236 122, 286 106" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+
+    <!-- Mini diff summary -->
+    <rect x="18" y="152" width="276" height="36" rx="10" fill="#09101d" stroke="#ffffff" stroke-opacity="0.09"/>
+    <rect x="18" y="152" width="4" height="36" rx="2" fill="#34d399"/>
+    <text x="32" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="600" fill="#e2e8f0">app.ts</text>
+    <text x="196" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="700" fill="#34d399">+42</text>
+    <text x="234" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="700" fill="#fb7185">-8</text>
+    <circle cx="274" cy="170" r="6" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-opacity="0.6"/>
+
+    <!-- Auto link bar -->
+    <rect x="18" y="198" width="276" height="30" rx="8" fill="#34d399" fill-opacity="0.1" stroke="#34d399" stroke-opacity="0.32"/>
+    <text x="30" y="217" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10.5" fill="#6ee7b7">https://*.trycloudflare.com/mcp/turbo</text>
+  </g>
+
+  <!-- Left brand icon -->
+  <g transform="translate(64, 62)">
+    <rect width="68" height="68" rx="18" fill="url(#iconGrad)" fill-opacity="0.18" stroke="url(#iconGrad)" stroke-width="2"/>
+    <path d="M22 25 L34 18 L46 25 L46 43 L34 50 L22 43 Z" fill="none" stroke="url(#iconGrad)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M22 25 L34 32 L46 25 M34 32 L34 50" fill="none" stroke="#e2e8f0" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+    <circle cx="34" cy="32" r="4" fill="#34d399"/>
+  </g>
+
+  <!-- Version pill -->
+  <g transform="translate(150, 79)">
+    <rect width="92" height="28" rx="14" fill="#22d3ee" fill-opacity="0.14" stroke="#22d3ee" stroke-opacity="0.45"/>
+    <text x="46" y="18.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#67e8f9">v1.6.0</text>
+  </g>
+
+  <!-- Title & subtitle -->
+  <text x="64" y="186" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="58" font-weight="800" letter-spacing="-1.5" fill="url(#titleGrad)">MCP Studio</text>
+  <text x="64" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="500" fill="#cbd5e1">Подключите папку вашего ПК к веб-версии Gemini за 1 клик</text>
+  <text x="64" y="254" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="400" fill="#94a3b8">Без VPS, без ручного .env и с полным контролем каждого изменения</text>
+
+  <!-- 4 Feature pills -->
+  <g transform="translate(64, 286)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="650">
+    <rect width="166" height="34" rx="17" fill="url(#cardGlass)" stroke="#34d399" stroke-opacity="0.45"/>
+    <circle cx="19" cy="17" r="4.5" fill="#34d399"/>
+    <text x="33" y="21.5" fill="#d1fae5">Авто-туннель HTTPS</text>
+
+    <rect x="180" width="154" height="34" rx="17" fill="url(#cardGlass)" stroke="#22d3ee" stroke-opacity="0.45"/>
+    <circle cx="199" cy="17" r="4.5" fill="#22d3ee"/>
+    <text x="213" y="21.5" fill="#cffafe">1 папка (Sandbox)</text>
+
+    <rect x="348" width="168" height="34" rx="17" fill="url(#cardGlass)" stroke="#fbbf24" stroke-opacity="0.45"/>
+    <circle cx="367" cy="17" r="4.5" fill="#fbbf24"/>
+    <text x="381" y="21.5" fill="#fef3c7">Default · Auto · Turbo</text>
+
+    <rect x="530" width="194" height="34" rx="17" fill="url(#cardGlass)" stroke="#a78bfa" stroke-opacity="0.45"/>
+    <circle cx="549" cy="17" r="4.5" fill="#a78bfa"/>
+    <text x="563" y="21.5" fill="#ede9fe">Windows · Android · PWA</text>
+  </g>
+</svg>

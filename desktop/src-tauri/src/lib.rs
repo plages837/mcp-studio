@@ -8,8 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-const APP_VERSION: &str = "1.5.0";
-const APP_BUILD: u32 = 7;
+const APP_VERSION: &str = "1.6.0";
+const APP_BUILD: u32 = 8;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,7 +44,33 @@ fn find_server_dir() -> Option<PathBuf> {
     }
     candidates
         .into_iter()
-        .find(|p| p.join(".env").is_file() && p.join("dist").join("server.js").is_file())
+        .find(|p| p.join("dist").join("server.js").is_file())
+}
+
+fn ensure_local_env(server_dir: &PathBuf) -> Result<(), String> {
+    if server_dir.join(".env").is_file() {
+        return Ok(());
+    }
+    let mut cmd = Command::new("node");
+    cmd.args(["dist/server.js", "--init-env"])
+        .current_dir(server_dir);
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Не удалось создать начальный .env (проверьте Node.js): {e}"))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!("Ошибка инициализации .env (код {})", out.status)
+        } else {
+            stderr
+        });
+    }
+    Ok(())
 }
 
 fn is_allowed_update_url(url: &str) -> bool {
@@ -139,7 +165,8 @@ fn get_app_version() -> AppVersionInfo {
 #[tauri::command]
 fn load_local_config() -> Result<LocalConfig, String> {
     let server_dir = find_server_dir()
-        .ok_or_else(|| "Не найдена папка local-mcp-server/.env".to_string())?;
+        .ok_or_else(|| "Не найдена папка server/dist/server.js".to_string())?;
+    ensure_local_env(&server_dir)?;
     let env_text = fs::read_to_string(server_dir.join(".env"))
         .map_err(|e| format!("Ошибка чтения .env: {e}"))?;
 
@@ -204,7 +231,8 @@ async fn pick_folder_dialog(app: tauri::AppHandle, initial: Option<String>) -> R
 #[tauri::command]
 fn start_local_server() -> Result<String, String> {
     let server_dir = find_server_dir()
-        .ok_or_else(|| "Не найдена папка local-mcp-server".to_string())?;
+        .ok_or_else(|| "Не найдена папка server/dist/server.js".to_string())?;
+    ensure_local_env(&server_dir)?;
     let mut cmd = Command::new("node");
     cmd.arg("dist/server.js").current_dir(&server_dir);
     #[cfg(target_os = "windows")]
