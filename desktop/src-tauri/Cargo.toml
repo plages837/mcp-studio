@@ -1,6 +1,6 @@
 [package]
 name = "mcp-studio-desktop"
-version = "1.8.0"
+version = "1.8.1"
 description = "MCP Studio Desktop Control Center (Tauri v2)"
 authors = ["Busya"]
 edition = "2021"

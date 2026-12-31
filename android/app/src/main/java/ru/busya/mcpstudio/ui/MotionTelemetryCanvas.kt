@@ -60,9 +60,9 @@ fun MotionTelemetryCanvas(
     var sampleAccum by remember { mutableFloatStateOf(0f) }
 
     val modeAccent = when (mode) {
-        PermissionMode.DEFAULT -> Color(0xFF60A5FA)
+        PermissionMode.DEFAULT -> Color(0xFF818CF8)
         PermissionMode.AUTO -> Color(0xFF34D399)
-        PermissionMode.TURBO -> Color(0xFFFBBF24)
+        PermissionMode.TURBO -> Color(0xFF6EE7B7)
     }
 
     // Trigger burst on new event
@@ -107,16 +107,16 @@ fun MotionTelemetryCanvas(
                         radius = 3f + Random.nextFloat() * 4.5f,
                         life = 1f,
                         decay = 0.55f + Random.nextFloat() * 0.45f,
-                        color = Color(0xFFFB7185),
+                        color = Color(0xFF818CF8),
                     )
                 )
             }
             pulses.add(PulseRing(cx, cy, 8f, 240f, 0.72f, Color(0xFF34D399)))
         } else {
             val col = when {
-                ev.status != "ok" -> Color(0xFFFB7185)
-                ev.tool == "run_command" -> Color(0xFFFBBF24)
-                else -> Color(0xFF22D3EE)
+                ev.status != "ok" -> Color(0xFF818CF8)
+                ev.tool == "run_command" -> Color(0xFF6EE7B7)
+                else -> Color(0xFF818CF8)
             }
             pulses.add(PulseRing(cx, cy, 8f, 190f, 0.6f, col))
             repeat(8) { idx ->
@@ -255,13 +255,13 @@ fun MotionTelemetryCanvas(
         drawPath(
             path = delFill,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0x06FB7185), Color(0x55FB7185)),
+                colors = listOf(Color(0x06818CF8), Color(0x55818CF8)),
                 startY = midY,
                 endY = midY + amp,
             )
         )
-        drawPath(delStroke, Color(0x3FFB7185), style = Stroke(width = 7.5f))
-        drawPath(delStroke, Color(0xEEFB7185), style = Stroke(width = 2.8f))
+        drawPath(delStroke, Color(0x3F818CF8), style = Stroke(width = 7.5f))
+        drawPath(delStroke, Color(0xEE818CF8), style = Stroke(width = 2.8f))
 
         // Expanding pulse rings
         for (r in pulses) {

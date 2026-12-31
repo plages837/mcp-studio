@@ -305,7 +305,7 @@ async function handleMcpPost(req: Request, res: Response, modeOverride?: Permiss
   const server = new McpServer(
     {
       name: 'local-files-mcp',
-      version: '1.8.0',
+      version: '1.8.1',
     },
     {
       instructions: buildServerInstructions(runtime, modeOverride),

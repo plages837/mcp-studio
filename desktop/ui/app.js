@@ -1112,7 +1112,7 @@
   });
 
   // --- Built-in Auto-Updater (native Rust curl + PowerShell self-replace) ---
-  let localVersion = { version: '1.8.0', build: 11 };
+  let localVersion = { version: '1.8.1', build: 12 };
   let availableUpdate = null;
   let updateCountdownTimer = null;
 

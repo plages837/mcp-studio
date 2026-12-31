@@ -4,15 +4,15 @@
 
 <br />
 
-[![Release v1.8.0](https://img.shields.io/badge/release-v1.8.0-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows-Tauri%20v2-22d3ee?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
-[![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-a78bfa?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
-[![Zero VPS](https://img.shields.io/badge/VPS-не%20нужен-fbbf24?style=for-the-badge)](#быстрый-старт-за-3-шага)
-[![MIT License](https://img.shields.io/badge/license-MIT-64748b?style=for-the-badge)](LICENSE)
+[![Release v1.8.0](https://img.shields.io/badge/release-v1.8.1-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-Tauri%20v2-818cf8?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-818cf8?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Zero VPS](https://img.shields.io/badge/VPS-не%20нужен-34d399?style=for-the-badge)](#быстрый-старт-за-3-шага)
+[![MIT License](https://img.shields.io/badge/license-MIT-1e293b?style=for-the-badge)](LICENSE)
 
 **Зачем?** Чтобы обычная веб-версия **Gemini** (`gemini.google.com`) могла читать и редактировать файлы вашего проекта прямо на компьютере — безопасно, наглядно и без аренды сервера.
 
-[Скачать v1.8.0](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
+[Скачать v1.8.1](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
 
 </div>
 

@@ -1,6 +1,6 @@
 {
   "name": "local-mcp-server",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Secure Streamable HTTP MCP server for file access inside a single ALLOWED_ROOT directory",
   "type": "module",

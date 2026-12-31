@@ -101,20 +101,20 @@ import ru.busya.mcpstudio.model.RemoteInfo
 import ru.busya.mcpstudio.model.StudioSnapshot
 
 // Obsidian Graphite Palette (v1.5.0 high-clarity contrast)
-private val BgCanvas = Color(0xFF080A0F)
-private val Surface = Color(0xFF11151E)
-private val SurfaceElev = Color(0xFF1A202E)
-private val SurfaceRecessed = Color(0xFF0B0E15)
+private val BgCanvas = Color(0xFF07090F)
+private val Surface = Color(0xFF101420)
+private val SurfaceElev = Color(0xFF181E2E)
+private val SurfaceRecessed = Color(0xFF0A0D16)
 private val Hairline = Color(0x16FFFFFF)
 private val HairlineStrong = Color(0x2BFFFFFF)
 private val TextPrimary = Color(0xFFF4F6FA)
 private val TextDim = Color(0xFFA8B2C4)
 private val TextMuted = Color(0xFF798499)
 private val EmeraldAdd = Color(0xFF34D399)
-private val RoseDel = Color(0xFFFB7185)
-private val CyanInfo = Color(0xFF22D3EE)
-private val BlueDefault = Color(0xFF60A5FA)
-private val AmberTurbo = Color(0xFFFBBF24)
+private val RoseDel = Color(0xFF818CF8)
+private val CyanInfo = Color(0xFF818CF8)
+private val BlueDefault = Color(0xFF818CF8)
+private val AmberTurbo = Color(0xFF6EE7B7)
 
 private val DarkScheme = darkColorScheme(
     primary = TextPrimary,
@@ -170,7 +170,7 @@ private fun ObsidianGlassCard(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF181D2A), Color(0xFF11151E), Color(0xFF0D1018))
+                    colors = listOf(Color(0xFF181D2A), Color(0xFF101420), Color(0xFF0D1018))
                 )
             )
             .border(

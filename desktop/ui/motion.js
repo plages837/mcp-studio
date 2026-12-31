@@ -1,8 +1,8 @@
 (function () {
   const MODE_COLORS = {
-    default: [96, 165, 250],
+    default: [129, 140, 248],
     auto: [52, 211, 153],
-    turbo: [251, 191, 36],
+    turbo: [110, 231, 183],
   };
 
   function lerp(a, b, t) {
@@ -126,19 +126,19 @@
             r: 1.5 + Math.random() * 2.5,
             life: 1,
             decay: 0.55 + Math.random() * 0.5,
-            color: [251, 113, 133],
+            color: [129, 140, 248],
           });
         }
         this.pulses.push({ x: cx, y: cy, r: 4, maxR: 138, alpha: 0.72, color: [52, 211, 153] });
         if (added > 0) this.spawnCallout(cx - 14, cy - 18, `+${added}`, [110, 231, 183]);
-        if (removed > 0) this.spawnCallout(cx + 22, cy - 4, `−${removed}`, [253, 164, 175]);
+        if (removed > 0) this.spawnCallout(cx + 22, cy - 4, `−${removed}`, [199, 210, 254]);
       } else {
         const color =
           ev.status === 'error' || ev.status === 'denied'
-            ? [251, 113, 133]
+            ? [129, 140, 248]
             : ev.tool === 'run_command'
-              ? [251, 191, 36]
-              : [34, 211, 238];
+              ? [129, 140, 248]
+              : [129, 140, 248];
         this.pulses.push({ x: cx, y: cy, r: 4, maxR: 105, alpha: 0.58, color });
         for (let i = 0; i < 8; i++) {
           const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.3;
@@ -316,7 +316,7 @@
 
       // Dual-channel cubic spline ribbons
       this.drawWave(this.addWave, -1, [52, 211, 153], midY, amp);
-      this.drawWave(this.delWave, 1, [251, 113, 133], midY, amp * 0.85);
+      this.drawWave(this.delWave, 1, [129, 140, 248], midY, amp * 0.85);
 
       // Expanding pulse rings
       for (let i = this.pulses.length - 1; i >= 0; i--) {

@@ -8,8 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-const APP_VERSION: &str = "1.8.0";
-const APP_BUILD: u32 = 11;
+const APP_VERSION: &str = "1.8.1";
+const APP_BUILD: u32 = 12;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

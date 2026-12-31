@@ -6,8 +6,8 @@
       <stop offset="100%" stop-color="#08161a"/>
     </linearGradient>
     <radialGradient id="glowCyan" cx="16%" cy="22%" r="48%">
-      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowEmerald" cx="84%" cy="74%" r="50%">
       <stop offset="0%" stop-color="#34d399" stop-opacity="0.26"/>
@@ -23,12 +23,12 @@
     </linearGradient>
     <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#34d399"/>
-      <stop offset="55%" stop-color="#22d3ee"/>
+      <stop offset="55%" stop-color="#818cf8"/>
       <stop offset="100%" stop-color="#818cf8"/>
     </linearGradient>
     <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="65%" stop-color="#cffafe"/>
+      <stop offset="65%" stop-color="#e0e7ff"/>
       <stop offset="100%" stop-color="#6ee7b7"/>
     </linearGradient>
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -46,8 +46,8 @@
   <!-- Decorative right-side live wave card -->
   <g transform="translate(830, 58)">
     <rect width="312" height="244" rx="20" fill="url(#cardGlass)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
-    <circle cx="24" cy="24" r="5" fill="#fb7185" opacity="0.85"/>
-    <circle cx="42" cy="24" r="5" fill="#fbbf24" opacity="0.85"/>
+    <circle cx="24" cy="24" r="5" fill="#818cf8" opacity="0.85"/>
+    <circle cx="42" cy="24" r="5" fill="#818cf8" opacity="0.85"/>
     <circle cx="60" cy="24" r="5" fill="#34d399" opacity="0.85"/>
     <rect x="174" y="14" width="118" height="20" rx="10" fill="#34d399" fill-opacity="0.16" stroke="#34d399" stroke-opacity="0.45"/>
     <circle cx="188" cy="24" r="3.5" fill="#34d399"/>
@@ -57,15 +57,15 @@
     <rect x="18" y="52" width="276" height="86" rx="12" fill="#060b16" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.08"/>
     <path d="M 28 112 C 62 72, 92 128, 126 92 C 160 58, 196 116, 232 82 C 254 64, 272 78, 286 70" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
     <path d="M 28 112 C 62 72, 92 128, 126 92 C 160 58, 196 116, 232 82 C 254 64, 272 78, 286 70 L 286 130 L 28 130 Z" fill="#34d399" fill-opacity="0.11"/>
-    <path d="M 28 120 C 70 110, 108 126, 152 108 C 194 94, 236 122, 286 106" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <path d="M 28 120 C 70 110, 108 126, 152 108 C 194 94, 236 122, 286 106" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
 
     <!-- Mini diff summary -->
     <rect x="18" y="152" width="276" height="36" rx="10" fill="#09101d" stroke="#ffffff" stroke-opacity="0.09"/>
     <rect x="18" y="152" width="4" height="36" rx="2" fill="#34d399"/>
     <text x="32" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="600" fill="#e2e8f0">app.ts</text>
     <text x="196" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="700" fill="#34d399">+42</text>
-    <text x="234" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="700" fill="#fb7185">-8</text>
-    <circle cx="274" cy="170" r="6" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-opacity="0.6"/>
+    <text x="234" y="174" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="11.5" font-weight="700" fill="#818cf8">-8</text>
+    <circle cx="274" cy="170" r="6" fill="#818cf8" fill-opacity="0.22" stroke="#818cf8" stroke-opacity="0.6"/>
 
     <!-- Auto link bar -->
     <rect x="18" y="198" width="276" height="30" rx="8" fill="#34d399" fill-opacity="0.1" stroke="#34d399" stroke-opacity="0.32"/>
@@ -82,8 +82,8 @@
 
   <!-- Version pill -->
   <g transform="translate(150, 79)">
-    <rect width="92" height="28" rx="14" fill="#22d3ee" fill-opacity="0.14" stroke="#22d3ee" stroke-opacity="0.45"/>
-    <text x="46" y="18.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#67e8f9">v1.8.0</text>
+    <rect width="92" height="28" rx="14" fill="#818cf8" fill-opacity="0.14" stroke="#818cf8" stroke-opacity="0.45"/>
+    <text x="46" y="18.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#a5b4fc">v1.8.1</text>
   </g>
 
   <!-- Title & subtitle -->
@@ -97,16 +97,16 @@
     <circle cx="19" cy="17" r="4.5" fill="#34d399"/>
     <text x="33" y="21.5" fill="#d1fae5">Авто-туннель HTTPS</text>
 
-    <rect x="180" width="154" height="34" rx="17" fill="url(#cardGlass)" stroke="#22d3ee" stroke-opacity="0.45"/>
-    <circle cx="199" cy="17" r="4.5" fill="#22d3ee"/>
-    <text x="213" y="21.5" fill="#cffafe">1 папка (Sandbox)</text>
+    <rect x="180" width="154" height="34" rx="17" fill="url(#cardGlass)" stroke="#818cf8" stroke-opacity="0.45"/>
+    <circle cx="199" cy="17" r="4.5" fill="#818cf8"/>
+    <text x="213" y="21.5" fill="#e0e7ff">1 папка (Sandbox)</text>
 
-    <rect x="348" width="168" height="34" rx="17" fill="url(#cardGlass)" stroke="#fbbf24" stroke-opacity="0.45"/>
-    <circle cx="367" cy="17" r="4.5" fill="#fbbf24"/>
-    <text x="381" y="21.5" fill="#fef3c7">Default · Auto · Turbo</text>
+    <rect x="348" width="168" height="34" rx="17" fill="url(#cardGlass)" stroke="#818cf8" stroke-opacity="0.45"/>
+    <circle cx="367" cy="17" r="4.5" fill="#818cf8"/>
+    <text x="381" y="21.5" fill="#e0e7ff">Default · Auto · Turbo</text>
 
-    <rect x="530" width="194" height="34" rx="17" fill="url(#cardGlass)" stroke="#a78bfa" stroke-opacity="0.45"/>
-    <circle cx="549" cy="17" r="4.5" fill="#a78bfa"/>
-    <text x="563" y="21.5" fill="#ede9fe">Windows · Android · PWA</text>
+    <rect x="530" width="194" height="34" rx="17" fill="url(#cardGlass)" stroke="#818cf8" stroke-opacity="0.45"/>
+    <circle cx="549" cy="17" r="4.5" fill="#818cf8"/>
+    <text x="563" y="21.5" fill="#e0e7ff">Windows · Android · PWA</text>
   </g>
 </svg>
