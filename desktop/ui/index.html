@@ -24,7 +24,7 @@
           <span class="conn-dot"></span>
           <span>Ссылка готова · Копировать</span>
         </button>
-        <button id="checkUpdateBtn" class="btn-ghost sm" title="Проверить обновления">v1.7.0</button>
+        <button id="checkUpdateBtn" class="btn-ghost sm" title="Проверить обновления">v1.8.0</button>
         <button id="startSrvBtn" class="btn-primary sm" hidden>Запустить сервер</button>
         <span id="modeBadge" class="mode-badge auto">AUTO</span>
       </div>
@@ -254,6 +254,10 @@
                 <p class="muted tiny" style="margin:0">
                   Бесплатный личный адрес вида <code>https://имя-пк.tailnet.ts.net</code> — <b>не меняется после перезагрузки</b> и не требует домена или VPS.
                 </p>
+                <div class="wizard-steps-mini">1. Установка Tailscale → 2. Вход в браузере → 3. Постоянный URL готов</div>
+                <div class="tunnel-cfg-actions">
+                  <button id="autoSetupTailscaleBtn" type="button" class="btn-emerald xs">Настроить автоматически</button>
+                </div>
               </div>
 
               <div id="tunnelCfgCloudflare" class="tunnel-cfg-box" hidden>
@@ -263,7 +267,7 @@
                 </div>
                 <div class="prompt-field">
                   <label for="cfTokenInput">Токен туннеля Cloudflare (<span id="cfTokenState">не сохранён</span>)</label>
-                  <input id="cfTokenInput" type="password" class="tunnel-input" placeholder="Вставьте токен после --token" autocomplete="off">
+                  <input id="cfTokenInput" type="password" class="tunnel-input" placeholder="Вставьте токен или всю команду cloudflared..." autocomplete="off">
                 </div>
                 <div class="tunnel-cfg-actions">
                   <button id="saveCfTunnelBtn" type="button" class="btn-emerald xs">Сохранить и подключить</button>
@@ -306,6 +310,10 @@
               <p id="tunnelHintText" class="muted tiny" style="margin:8px 0 0">
                 Выберите «Tailscale» для бесплатной постоянной ссылки или используйте «Быстрая» без регистрации.
               </p>
+              <label id="autostartRow" class="autostart-row" hidden>
+                <input type="checkbox" id="autostartToggle">
+                <span>Запускать MCP Studio вместе с Windows</span>
+              </label>
             </div>
 
             <div class="step-card">

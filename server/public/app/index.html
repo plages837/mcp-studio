@@ -259,13 +259,17 @@
                   <span class="tm-sub">Временная</span>
                 </button>
               </div>
+              <div id="tunnelCfgTailscale" class="tunnel-cfg-box" hidden>
+                <p class="muted tiny" style="margin:0">Постоянный адрес <code>https://имя-пк.tailnet.ts.net</code> без домена и VPS.</p>
+                <button id="autoSetupTailscaleBtn" type="button" class="btn-emerald xs">Настроить автоматически</button>
+              </div>
               <div id="tunnelCfgCustom" class="tunnel-cfg-box" hidden>
                 <input id="customUrlInput" type="url" class="tunnel-input" placeholder="https://mcp.yourdomain.com">
                 <button id="saveCustomUrlBtn" type="button" class="btn-emerald xs">Сохранить URL</button>
               </div>
               <div id="tunnelCfgCloudflare" class="tunnel-cfg-box" hidden>
                 <input id="cfDomainInput" type="url" class="tunnel-input" placeholder="https://mcp.yourdomain.com">
-                <input id="cfTokenInput" type="password" class="tunnel-input" placeholder="Токен Cloudflare Tunnel">
+                <input id="cfTokenInput" type="password" class="tunnel-input" placeholder="Токен или команда cloudflared...">
                 <button id="saveCfTunnelBtn" type="button" class="btn-emerald xs">Сохранить и подключить</button>
               </div>
               <div class="tunnel-bar" style="margin-bottom:0">

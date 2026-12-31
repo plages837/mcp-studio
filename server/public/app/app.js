@@ -236,6 +236,7 @@
     document.querySelectorAll('.tunnel-mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tprovider === selectedTunnelProvider);
     });
+    if ($('tunnelCfgTailscale')) $('tunnelCfgTailscale').hidden = selectedTunnelProvider !== 'tailscale';
     if ($('tunnelCfgCustom')) $('tunnelCfgCustom').hidden = selectedTunnelProvider !== 'custom';
     if ($('tunnelCfgCloudflare')) $('tunnelCfgCloudflare').hidden = selectedTunnelProvider !== 'cloudflare-token';
 
@@ -947,6 +948,29 @@
       selectedTunnelProvider = btn.dataset.tprovider;
       renderTunnelStatus();
     };
+  });
+  $('autoSetupTailscaleBtn')?.addEventListener('click', async () => {
+    const btn = $('autoSetupTailscaleBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Настройка…'; }
+    try {
+      selectedTunnelProvider = 'tailscale';
+      renderTunnelStatus({ state: 'starting', provider: 'tailscale', message: 'Запускаем авто-настройку Tailscale…', error: null });
+      const res = await api('/api/tunnel/tailscale/setup', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      if (res.step === 'online') {
+        await loadRemoteInfo();
+        toast('Постоянная ссылка Tailscale готова!');
+      } else if (res.tunnel?.actionUrl) {
+        toast(res.tunnel.message || 'Откройте ссылку для входа');
+        window.open(res.tunnel.actionUrl, '_blank', 'noopener');
+      } else if (!res.ok) {
+        toast(res.tunnel?.error || 'Не удалось настроить Tailscale');
+      }
+    } catch (err) {
+      toast(String(err.message || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Настроить автоматически'; }
+    }
   });
   $('saveCustomUrlBtn')?.addEventListener('click', async () => {
     const customPublicUrl = ($('customUrlInput')?.value || '').trim();

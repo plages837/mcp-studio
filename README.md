@@ -4,7 +4,7 @@
 
 <br />
 
-[![Release v1.7.0](https://img.shields.io/badge/release-v1.7.0-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Release v1.8.0](https://img.shields.io/badge/release-v1.8.0-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-Tauri%20v2-22d3ee?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-a78bfa?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Zero VPS](https://img.shields.io/badge/VPS-не%20нужен-fbbf24?style=for-the-badge)](#быстрый-старт-за-3-шага)
@@ -12,7 +12,7 @@
 
 **Зачем?** Чтобы обычная веб-версия **Gemini** (`gemini.google.com`) могла читать и редактировать файлы вашего проекта прямо на компьютере — безопасно, наглядно и без аренды сервера.
 
-[Скачать v1.7.0](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
+[Скачать v1.8.0](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
 
 </div>
 
@@ -77,12 +77,12 @@ sequenceDiagram
 
 | Вкладка в UI | Постоянный URL? | Кому подойдёт |
 | :--- | :---: | :--- |
-| **Tailscale** *(0 ₽, без домена)* | **Да** | Лучший выбор — личный адрес `https://<пк>.<tailnet>.ts.net` навсегда |
-| **CF Домен** *(Cloudflare Token)* | **Да** | Если у вас есть свой домен в Cloudflare (`https://mcp.вашдомен.ru`) |
+| **Tailscale** *(0 ₽, без домена)* | **Да** | Кнопка **«Настроить автоматически»**: сама ставит Tailscale (`winget`), запускает вход, включает Funnel и сохраняет постоянный `https://<пк>.<tailnet>.ts.net` |
+| **CF Домен** *(Cloudflare Token)* | **Да** | Свой домен в Cloudflare (`https://mcp.вашдомен.ru`) — можно вставить всю команду `cloudflared service install ...`, токен извлекается сам |
 | **Свой URL** *(VPS / ngrok)* | **Да** | Вставьте готовый `PUBLIC_BASE_URL` прямо в интерфейсе |
 | **Быстрая** *(Quick Tunnel)* | Нет | Мгновенный старт без регистрации (ссылка меняется при перезапуске) |
 
-Как только порт откроется, в шапке окна появится зелёная кнопка **«Постоянная ссылка · Копия»** (или «Ссылка готова»).
+Также в шаге 1 есть галочка **«Запускать MCP Studio вместе с Windows»** — после перезагрузки ПК и сервер, и постоянная ссылка поднимаются сами. Как только порт откроется, в шапке окна появится зелёная кнопка **«Постоянная ссылка · Копия»** (или «Ссылка готова»).
 
 ### 3. Вставьте ссылку в Gemini
 

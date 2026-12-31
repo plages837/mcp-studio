@@ -8,8 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-const APP_VERSION: &str = "1.7.0";
-const APP_BUILD: u32 = 10;
+const APP_VERSION: &str = "1.8.0";
+const APP_BUILD: u32 = 11;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -625,6 +625,75 @@ fn open_external_url(url: String) -> Result<String, String> {
     Ok("Открыто в браузере".to_string())
 }
 
+#[tauri::command]
+fn get_autostart_enabled() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut cmd = Command::new("reg.exe");
+        cmd.args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+            "/v",
+            "MCPStudio",
+        ]);
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        return cmd.output().map(|o| o.status.success()).unwrap_or(false);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
+fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut cmd = Command::new("reg.exe");
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Не удалось определить путь exe: {e}"))?;
+            let value = format!("\"{}\"", exe.to_string_lossy());
+            cmd.args([
+                "add",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "MCPStudio",
+                "/t",
+                "REG_SZ",
+                "/d",
+                &value,
+                "/f",
+            ]);
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            let out = cmd
+                .output()
+                .map_err(|e| format!("Не удалось включить автозапуск: {e}"))?;
+            if !out.status.success() {
+                return Err("Ошибка записи автозапуска в реестр Windows".to_string());
+            }
+        } else {
+            cmd.args([
+                "delete",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "MCPStudio",
+                "/f",
+            ]);
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            let _ = cmd.output();
+        }
+        Ok(enabled)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = enabled;
+        Err("Автозапуск поддерживается только на Windows".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -636,6 +705,8 @@ pub fn run() {
             start_local_server,
             start_remote_tunnel,
             open_external_url,
+            get_autostart_enabled,
+            set_autostart_enabled,
             fetch_update_manifest,
             apply_desktop_update
         ])

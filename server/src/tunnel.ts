@@ -65,6 +65,21 @@ const MIN_BINARY_BYTES = 5 * 1024 * 1024;
 const START_TIMEOUT_MS = 35_000;
 const VALID_PROVIDERS = new Set<TunnelProvider>(['quick', 'tailscale', 'cloudflare-token', 'custom']);
 
+export function extractCloudflareToken(raw: string): string | null {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return null;
+  if (CF_TOKEN_RE.test(trimmed)) return trimmed;
+  const tokenFlagMatch = trimmed.match(/--token(?:=|\s+)["']?([A-Za-z0-9+/_=-]{40,})["']?/);
+  if (tokenFlagMatch) return tokenFlagMatch[1];
+  const installMatch = trimmed.match(/service\s+install\s+["']?([A-Za-z0-9+/_=-]{40,})["']?/i);
+  if (installMatch) return installMatch[1];
+  const anyPart = trimmed
+    .split(/\s+/)
+    .map((p) => p.replace(/^["']|["']$/g, ''))
+    .find((p) => CF_TOKEN_RE.test(p));
+  return anyPart || null;
+}
+
 function getBinaryFilename(): string {
   return process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
 }
@@ -159,6 +174,7 @@ export class TunnelManager {
   private config: TunnelConfigFile;
   private child: ChildProcess | null = null;
   private startingPromise: Promise<TunnelStatus> | null = null;
+  private tailscalePollTimer: NodeJS.Timeout | null = null;
   private intentionalStop = false;
   private state: TunnelState = 'stopped';
   private publicUrl: string | null = null;
@@ -266,6 +282,7 @@ export class TunnelManager {
 
   private registerExitHooks(): void {
     const cleanup = () => {
+      this.stopTailscalePoll();
       if (this.child && !this.child.killed) {
         this.intentionalStop = true;
         try {
@@ -422,13 +439,13 @@ export class TunnelManager {
     if (patch.cloudflareToken !== undefined) {
       const raw = String(patch.cloudflareToken || '').trim();
       if (!raw) {
-        // empty string leaves existing token unless explicitly cleared? If provider changed to non-token, ignore.
         if (patch.cloudflareToken === null) next.cloudflareToken = undefined;
       } else {
-        if (!CF_TOKEN_RE.test(raw)) {
-          throw new Error('Неверный формат токена Cloudflare Tunnel (скопируйте значение после --token)');
+        const extracted = extractCloudflareToken(raw);
+        if (!extracted) {
+          throw new Error('Неверный формат токена Cloudflare Tunnel (можно вставить сам токен или всю команду cloudflared)');
         }
-        next.cloudflareToken = raw;
+        next.cloudflareToken = extracted;
       }
     }
 
@@ -438,6 +455,7 @@ export class TunnelManager {
 
     const providerChanged = prevProvider !== next.provider;
     if (providerChanged) {
+      this.stopTailscalePoll();
       this.killChildOnly();
       if (prevProvider === 'tailscale') {
         void this.disableTailscaleFunnel();
@@ -546,6 +564,209 @@ export class TunnelManager {
         // ignore
       }
       throw err;
+    }
+  }
+
+  private stopTailscalePoll(): void {
+    if (this.tailscalePollTimer) {
+      clearInterval(this.tailscalePollTimer);
+      this.tailscalePollTimer = null;
+    }
+  }
+
+  private scheduleTailscaleAutoResume(mode: 'login' | 'enable-funnel'): void {
+    this.stopTailscalePoll();
+    const deadline = Date.now() + 180_000;
+    let busy = false;
+    this.tailscalePollTimer = setInterval(async () => {
+      if (busy) return;
+      if (Date.now() > deadline || this.config.provider !== 'tailscale' || this.state === 'online') {
+        this.stopTailscalePoll();
+        return;
+      }
+      busy = true;
+      try {
+        const exe = this.findTailscaleExe();
+        if (!exe) return;
+        const st = await runExecFile(exe, ['status', '--json'], 8_000);
+        let running = false;
+        let dns = '';
+        try {
+          const parsed = JSON.parse(st.stdout || '{}') as { BackendState?: string; Self?: { DNSName?: string } };
+          running = parsed.BackendState === 'Running';
+          dns = String(parsed.Self?.DNSName || '').replace(/\.+$/, '');
+        } catch {
+          return;
+        }
+        if (!running || !dns) return;
+        if (mode === 'login' || mode === 'enable-funnel') {
+          let funnelRes = await runExecFile(exe, ['funnel', '--bg', '--yes', `http://127.0.0.1:${this.localPort}`], 15_000);
+          let combined = `${funnelRes.stdout}\n${funnelRes.stderr}`.trim();
+          if (funnelRes.code !== 0 && /unknown flag|flag provided/i.test(combined)) {
+            funnelRes = await runExecFile(exe, ['funnel', '--bg', String(this.localPort)], 15_000);
+            combined = `${funnelRes.stdout}\n${funnelRes.stderr}`.trim();
+          }
+          if (funnelRes.code === 0) {
+            this.stopTailscalePoll();
+            const permanentUrl = `https://${dns}`;
+            this.config.tailscalePublicUrl = permanentUrl;
+            this.config.autoStart = true;
+            this.saveConfig();
+            this.state = 'online';
+            this.publicUrl = permanentUrl;
+            this.startedAt = new Date().toISOString();
+            this.error = null;
+            this.actionUrl = null;
+            this.actionLabel = null;
+            this.message = `Постоянная ссылка активна · ${dns}`;
+            this.onPublicUrlChange(permanentUrl);
+            this.emitStatus();
+            console.log(`[MCP TUNNEL] Tailscale auto-setup completed: ${permanentUrl}`);
+          } else {
+            const enableMatch = combined.match(TAILSCALE_ACTION_URL_RE);
+            if (enableMatch && this.actionUrl !== enableMatch[0]) {
+              this.actionUrl = enableMatch[0];
+              this.actionLabel = 'Включить Funnel (1 клик)';
+              this.message = 'Вход выполнен! Осталось один раз нажать «Enable Funnel» в браузере…';
+              this.error = null;
+              this.emitStatus();
+            }
+          }
+        }
+      } finally {
+        busy = false;
+      }
+    }, 4_000);
+  }
+
+  private async triggerTailscaleLogin(exe: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (url: string | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(url);
+      };
+      let proc: ChildProcess;
+      try {
+        proc = spawn(exe, ['login'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch {
+        done(null);
+        return;
+      }
+      const timer = setTimeout(() => {
+        try { proc.kill(); } catch {}
+        done(null);
+      }, 9_000);
+      const onData = (chunk: Buffer) => {
+        const m = chunk.toString('utf8').match(TAILSCALE_ACTION_URL_RE);
+        if (m) {
+          clearTimeout(timer);
+          done(m[0]);
+        }
+      };
+      proc.stdout?.on('data', onData);
+      proc.stderr?.on('data', onData);
+      proc.on('error', () => { clearTimeout(timer); done(null); });
+      proc.on('close', () => { clearTimeout(timer); done(null); });
+    });
+  }
+
+  async autoSetupTailscale(): Promise<{ ok: boolean; step: string; tunnel: TunnelStatus }> {
+    this.stopTailscalePoll();
+    if (this.config.provider !== 'tailscale') {
+      await this.updateConfig({ provider: 'tailscale', autoStart: true });
+    }
+
+    let exe = this.findTailscaleExe();
+    if (!exe && process.platform === 'win32') {
+      this.state = 'downloading';
+      this.error = null;
+      this.actionUrl = null;
+      this.actionLabel = null;
+      this.message = 'Устанавливаем Tailscale через winget (1–2 мин)…';
+      this.emitStatus();
+      console.log('[MCP TUNNEL] Installing Tailscale via winget...');
+
+      const wingetRes = await runExecFile(
+        'winget',
+        [
+          'install',
+          '-e',
+          '--id',
+          'Tailscale.Tailscale',
+          '--accept-package-agreements',
+          '--accept-source-agreements',
+          '--silent',
+        ],
+        180_000
+      );
+      console.log(`[MCP TUNNEL] winget exit=${wingetRes.code}`);
+      exe = this.findTailscaleExe();
+    }
+
+    this.cachedTailscalePath = exe;
+    if (!exe) {
+      const msg = 'Не удалось установить Tailscale автоматически. Скачайте официальный установщик (1 минута) и нажмите «Настроить автоматически» снова.';
+      this.state = 'error';
+      this.error = msg;
+      this.message = 'Установите Tailscale (бесплатно)';
+      this.actionUrl = 'https://tailscale.com/download/windows';
+      this.actionLabel = 'Скачать Tailscale';
+      this.emitStatus();
+      return { ok: false, step: 'install', tunnel: this.getStatus() };
+    }
+
+    this.state = 'starting';
+    this.error = null;
+    this.message = 'Проверяем вход в Tailscale…';
+    this.emitStatus();
+
+    const statusRes = await runExecFile(exe, ['status', '--json'], 10_000);
+    let backendState = '';
+    let authUrl = '';
+    let dnsName = '';
+    try {
+      const parsed = JSON.parse(statusRes.stdout || '{}') as {
+        BackendState?: string;
+        AuthURL?: string;
+        Self?: { DNSName?: string };
+      };
+      backendState = String(parsed.BackendState || '');
+      authUrl = String(parsed.AuthURL || '');
+      dnsName = String(parsed.Self?.DNSName || '').replace(/\.+$/, '');
+    } catch {
+      // ignore
+    }
+
+    if (backendState !== 'Running' || !dnsName) {
+      if (!authUrl) {
+        authUrl = (await this.triggerTailscaleLogin(exe)) || 'https://login.tailscale.com/';
+      }
+      this.state = 'starting';
+      this.error = null;
+      this.actionUrl = authUrl;
+      this.actionLabel = 'Войти в Tailscale';
+      this.message = 'Войдите в Tailscale в браузере — настройка продолжится сама…';
+      this.emitStatus();
+      this.scheduleTailscaleAutoResume('login');
+      return { ok: true, step: 'login', tunnel: this.getStatus() };
+    }
+
+    try {
+      const status = await this.startTailscale();
+      return { ok: true, step: 'online', tunnel: status };
+    } catch {
+      const cur = this.getStatus();
+      if (cur.actionUrl && cur.actionUrl.startsWith('https://login.tailscale.com/')) {
+        this.state = 'starting';
+        this.error = null;
+        this.message = 'Нажмите «Enable» на открывшейся странице Tailscale — ссылка подключится сама…';
+        this.emitStatus();
+        this.scheduleTailscaleAutoResume('enable-funnel');
+        return { ok: true, step: 'enable-funnel', tunnel: this.getStatus() };
+      }
+      return { ok: false, step: 'error', tunnel: cur };
     }
   }
 
@@ -940,6 +1161,7 @@ export class TunnelManager {
 
   stop(): TunnelStatus {
     const prev = this.config.provider;
+    this.stopTailscalePoll();
     this.killChildOnly();
     if (prev === 'tailscale') {
       void this.disableTailscaleFunnel();

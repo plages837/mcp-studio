@@ -475,6 +475,21 @@ export function mountDashboardApi(
     }
   });
 
+  app.post('/api/tunnel/tailscale/setup', requireUiAuth, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const result = await tunnelManager.autoSetupTailscale();
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        step: 'error',
+        error: err instanceof Error ? err.message : String(err),
+        tunnel: tunnelManager.getStatus(),
+      });
+    }
+  });
+
   app.post('/api/tunnel/start', requireUiAuth, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {

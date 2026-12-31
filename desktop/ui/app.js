@@ -826,6 +826,31 @@
   $('tunnelActionBtn')?.addEventListener('click', () => {
     openSafeExternal($('tunnelActionBtn')?.dataset?.url);
   });
+  $('autoSetupTailscaleBtn')?.addEventListener('click', async () => {
+    const btn = $('autoSetupTailscaleBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Настройка…'; }
+    try {
+      selectedTunnelProvider = 'tailscale';
+      renderTunnelStatus({ state: 'starting', provider: 'tailscale', message: 'Запускаем авто-настройку Tailscale…', error: null });
+      const res = await api('/api/tunnel/tailscale/setup', { method: 'POST', body: '{}' });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      if (res.step === 'online') {
+        await loadRemoteInfo(true);
+        toast('Постоянная ссылка Tailscale готова!');
+      } else if (res.tunnel?.actionUrl) {
+        toast(res.tunnel.message || 'Откройте браузер для завершения входа');
+        await openSafeExternal(res.tunnel.actionUrl);
+      } else if (!res.ok) {
+        toast(res.tunnel?.error || 'Не удалось завершить настройку Tailscale');
+      }
+    } catch (err) {
+      const msg = String(err.message || err);
+      renderTunnelStatus({ state: 'error', provider: 'tailscale', error: msg, message: msg });
+      toast(msg);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Настроить автоматически'; }
+    }
+  });
   $('openCfDashBtn')?.addEventListener('click', () => {
     openSafeExternal('https://one.dash.cloudflare.com/');
   });
@@ -1074,8 +1099,20 @@
     };
   });
 
+  $('autostartToggle')?.addEventListener('change', async (e) => {
+    if (!invoke) return;
+    const enabled = Boolean(e.target.checked);
+    try {
+      await invoke('set_autostart_enabled', { enabled });
+      toast(enabled ? 'Автозапуск с Windows включён' : 'Автозапуск отключён');
+    } catch (err) {
+      e.target.checked = !enabled;
+      toast(String(err));
+    }
+  });
+
   // --- Built-in Auto-Updater (native Rust curl + PowerShell self-replace) ---
-  let localVersion = { version: '1.7.0', build: 10 };
+  let localVersion = { version: '1.8.0', build: 11 };
   let availableUpdate = null;
   let updateCountdownTimer = null;
 
@@ -1170,6 +1207,15 @@
         $('checkUpdateBtn').textContent = `v${localVersion.version}`;
         config = await invoke('load_local_config');
         renderRootDisplay(config.allowedRoot);
+
+        try {
+          const autoRow = $('autostartRow');
+          const autoToggle = $('autostartToggle');
+          if (autoRow && autoToggle) {
+            autoRow.hidden = false;
+            autoToggle.checked = Boolean(await invoke('get_autostart_enabled'));
+          }
+        } catch {}
 
         // Auto-start local MCP server if it isn't running yet
         let alive = false;
