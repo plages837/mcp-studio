@@ -4,7 +4,7 @@
 
 <br />
 
-[![Release v1.6.1](https://img.shields.io/badge/release-v1.6.1-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
+[![Release v1.7.0](https://img.shields.io/badge/release-v1.7.0-34d399?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-Tauri%20v2-22d3ee?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Android](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-a78bfa?style=for-the-badge)](https://github.com/plages837/mcp-studio/releases/latest)
 [![Zero VPS](https://img.shields.io/badge/VPS-не%20нужен-fbbf24?style=for-the-badge)](#быстрый-старт-за-3-шага)
@@ -12,7 +12,7 @@
 
 **Зачем?** Чтобы обычная веб-версия **Gemini** (`gemini.google.com`) могла читать и редактировать файлы вашего проекта прямо на компьютере — безопасно, наглядно и без аренды сервера.
 
-[Скачать v1.6.1](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
+[Скачать v1.7.0](https://github.com/plages837/mcp-studio/releases/latest) · [Как это работает](#как-это-работает) · [Быстрый старт](#быстрый-старт-за-3-шага) · [Режимы доступа](#режимы-доступа) · [Безопасность](#безопасность-и-изоляция) · [FAQ](#частые-вопросы)
 
 </div>
 
@@ -71,15 +71,18 @@ sequenceDiagram
 - Скачайте **один файл `MCPStudioDesktop.exe`** (и по желанию `MCPStudio.apk`) со страницы [Releases](https://github.com/plages837/mcp-studio/releases/latest). В Windows-файл **уже встроен MCP-сервер** — клонировать репозиторий не нужно (потребуется только установленный Node.js LTS).
 - При первом запуске из любой папки приложение **само распакует сервер** в `%LOCALAPPDATA%\MCPStudio\server`, создаст `.env`, случайные криптоключи (`MCP_API_KEY`, `OAUTH_CLIENT_SECRET`) и папку `workspace/`.
 
-### 2. Дождитесь готовой ссылки
+### 2. Выберите постоянную (или быструю) ссылку прямо в приложении
 
-Приложение **само запустит локальный сервер** и **автоматически откроет HTTPS-порт** через встроенный Cloudflare Quick Tunnel *(при первом запуске бинарник `cloudflared` ~30 МБ скачается один раз в `server/data/bin/`)*.
+Во вкладке **«Подключение» → шаг 1** доступно 4 режима (править `.env` вручную больше не нужно):
 
-Как только порт откроется, в шапке окна появится зелёная кнопка **«Ссылка готова · Копировать»**, а во вкладке **«Подключение»** — карточка с адресом вида:
+| Вкладка в UI | Постоянный URL? | Кому подойдёт |
+| :--- | :---: | :--- |
+| **Tailscale** *(0 ₽, без домена)* | **Да** | Лучший выбор — личный адрес `https://<пк>.<tailnet>.ts.net` навсегда |
+| **CF Домен** *(Cloudflare Token)* | **Да** | Если у вас есть свой домен в Cloudflare (`https://mcp.вашдомен.ru`) |
+| **Свой URL** *(VPS / ngrok)* | **Да** | Вставьте готовый `PUBLIC_BASE_URL` прямо в интерфейсе |
+| **Быстрая** *(Quick Tunnel)* | Нет | Мгновенный старт без регистрации (ссылка меняется при перезапуске) |
 
-```text
-https://xxxx-xxxx.trycloudflare.com/mcp/turbo
-```
+Как только порт откроется, в шапке окна появится зелёная кнопка **«Постоянная ссылка · Копия»** (или «Ссылка готова»).
 
 ### 3. Вставьте ссылку в Gemini
 

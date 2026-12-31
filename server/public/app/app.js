@@ -213,7 +213,8 @@
     }
   }
 
-  let tunnelState = { state: 'stopped', provider: 'cloudflare', publicUrl: null, message: null, error: null };
+  let tunnelState = { state: 'stopped', provider: 'quick', permanent: false, publicUrl: null, message: null, error: null, actionUrl: null, actionLabel: null, config: {} };
+  let selectedTunnelProvider = null;
 
   function renderTunnelStatus(tunnel) {
     if (tunnel) tunnelState = { ...tunnelState, ...tunnel };
@@ -221,40 +222,63 @@
     const textEl = $('tunnelStatusText');
     const startBtn = $('startTunnelBtn');
     const stopBtn = $('stopTunnelBtn');
+    const actionLink = $('tunnelActionLink');
     const linkBox = $('tunnelLinkBox');
     const urlText = $('tunnelUrlText');
+    const permBadge = $('tunnelPermBadge');
     const st = tunnelState.state || 'stopped';
+    const provider = tunnelState.provider || 'quick';
+    const isPermanent = Boolean(tunnelState.permanent ?? provider !== 'quick');
     const base = (tunnelState.publicUrl || '').replace(/\/+$/, '');
     const isOnline = st === 'online' && Boolean(base) && !base.includes('127.0.0.1') && !base.includes('localhost');
+
+    if (!selectedTunnelProvider) selectedTunnelProvider = provider;
+    document.querySelectorAll('.tunnel-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tprovider === selectedTunnelProvider);
+    });
+    if ($('tunnelCfgCustom')) $('tunnelCfgCustom').hidden = selectedTunnelProvider !== 'custom';
+    if ($('tunnelCfgCloudflare')) $('tunnelCfgCloudflare').hidden = selectedTunnelProvider !== 'cloudflare-token';
+
     if (statusEl && textEl) {
       if (isOnline) {
         let host = base;
         try { host = new URL(base).host; } catch {}
         statusEl.className = 'tunnel-status online';
-        textEl.textContent = `Порт открыт · ${host}`;
+        textEl.textContent = isPermanent ? `Постоянная · ${host}` : `Временная · ${host}`;
       } else if (st === 'downloading' || st === 'starting') {
         statusEl.className = 'tunnel-status busy';
         textEl.textContent = tunnelState.message || 'Открываем порт…';
       } else if (st === 'error') {
         statusEl.className = 'tunnel-status offline';
-        textEl.textContent = tunnelState.error || 'Ошибка туннеля';
+        textEl.textContent = tunnelState.message || tunnelState.error || 'Ошибка туннеля';
       } else {
         statusEl.className = 'tunnel-status offline';
         textEl.textContent = tunnelState.message || 'Порт закрыт';
       }
     }
+    if (actionLink) {
+      actionLink.hidden = !tunnelState.actionUrl;
+      if (tunnelState.actionUrl) {
+        actionLink.href = tunnelState.actionUrl;
+        actionLink.textContent = tunnelState.actionLabel || 'Открыть';
+      }
+    }
     if (startBtn) {
       const busy = st === 'downloading' || st === 'starting';
-      startBtn.hidden = st === 'online';
+      startBtn.hidden = st === 'online' && selectedTunnelProvider === provider;
       startBtn.disabled = busy;
       startBtn.textContent = busy ? 'Запуск…' : 'Открыть порт';
     }
     if (stopBtn) {
-      stopBtn.hidden = !(st === 'online' && tunnelState.provider !== 'custom') && st !== 'starting';
+      stopBtn.hidden = !(st === 'online' && provider !== 'custom') && st !== 'starting';
     }
     if (linkBox && urlText) {
       linkBox.hidden = !isOnline;
       urlText.textContent = isOnline ? `${base}/mcp/turbo` : '—';
+    }
+    if (permBadge) {
+      permBadge.className = `perm-type-badge ${isPermanent ? 'perm' : 'temp'}`;
+      permBadge.textContent = isPermanent ? 'Постоянная' : 'Временная';
     }
   }
 
@@ -918,14 +942,47 @@
     } catch (err) { toast(err.message); }
   });
 
-  $('refreshRemoteBtn')?.addEventListener('click', () => loadRemoteInfo());
-  $('startTunnelBtn')?.addEventListener('click', async () => {
+  document.querySelectorAll('.tunnel-mode-btn').forEach((btn) => {
+    btn.onclick = () => {
+      selectedTunnelProvider = btn.dataset.tprovider;
+      renderTunnelStatus();
+    };
+  });
+  $('saveCustomUrlBtn')?.addEventListener('click', async () => {
+    const customPublicUrl = ($('customUrlInput')?.value || '').trim();
+    if (!customPublicUrl) return toast('Введите HTTPS-адрес');
     try {
-      renderTunnelStatus({ state: 'starting', message: 'Открываем порт…', error: null });
-      const res = await api('/api/tunnel/start', { method: 'POST', body: '{}' });
+      const res = await api('/api/tunnel/config', { method: 'POST', body: JSON.stringify({ provider: 'custom', customPublicUrl, startNow: true }) });
+      selectedTunnelProvider = 'custom';
       if (res.tunnel) renderTunnelStatus(res.tunnel);
       await loadRemoteInfo();
-      toast('Публичная ссылка готова');
+      toast('Постоянная ссылка сохранена');
+    } catch (err) { toast(String(err.message || err)); }
+  });
+  $('saveCfTunnelBtn')?.addEventListener('click', async () => {
+    const cloudflarePublicUrl = ($('cfDomainInput')?.value || '').trim();
+    const cloudflareToken = ($('cfTokenInput')?.value || '').trim();
+    if (!cloudflarePublicUrl) return toast('Введите HTTPS-домен Cloudflare');
+    const body = { provider: 'cloudflare-token', cloudflarePublicUrl, startNow: true };
+    if (cloudflareToken) body.cloudflareToken = cloudflareToken;
+    try {
+      const res = await api('/api/tunnel/config', { method: 'POST', body: JSON.stringify(body) });
+      selectedTunnelProvider = 'cloudflare-token';
+      if ($('cfTokenInput')) $('cfTokenInput').value = '';
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo();
+      toast('Постоянный домен подключён');
+    } catch (err) { toast(String(err.message || err)); }
+  });
+  $('refreshRemoteBtn')?.addEventListener('click', () => loadRemoteInfo());
+  $('startTunnelBtn')?.addEventListener('click', async () => {
+    const p = selectedTunnelProvider || tunnelState.provider || 'quick';
+    try {
+      renderTunnelStatus({ state: 'starting', provider: p, message: 'Открываем порт…', error: null });
+      const res = await api('/api/tunnel/start', { method: 'POST', body: JSON.stringify({ provider: p }) });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo();
+      toast(res.tunnel?.permanent ? 'Постоянная ссылка активна' : 'Публичная ссылка готова');
     } catch (err) {
       toast(String(err.message || err));
       loadRemoteInfo();

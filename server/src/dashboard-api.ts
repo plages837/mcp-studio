@@ -457,10 +457,29 @@ export function mountDashboardApi(
     res.json({ tunnel: tunnelManager.getStatus() });
   });
 
-  app.post('/api/tunnel/start', requireUiAuth, async (_req, res) => {
+  app.post('/api/tunnel/config', requireUiAuth, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const tunnel = await tunnelManager.start();
+      const updated = await tunnelManager.updateConfig(req.body || {});
+      if (req.body?.startNow === true) {
+        const started = await tunnelManager.start();
+        res.json({ ok: true, tunnel: started });
+        return;
+      }
+      res.json({ ok: true, tunnel: updated });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : String(err),
+        tunnel: tunnelManager.getStatus(),
+      });
+    }
+  });
+
+  app.post('/api/tunnel/start', requireUiAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const override = typeof req.body?.provider === 'string' ? req.body.provider : undefined;
+      const tunnel = await tunnelManager.start(override as Parameters<typeof tunnelManager.start>[0]);
       res.json({ ok: true, tunnel });
     } catch (err) {
       res.status(500).json({

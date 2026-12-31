@@ -305,7 +305,7 @@ async function handleMcpPost(req: Request, res: Response, modeOverride?: Permiss
   const server = new McpServer(
     {
       name: 'local-files-mcp',
-      version: '1.6.1',
+      version: '1.7.0',
     },
     {
       instructions: buildServerInstructions(runtime, modeOverride),
@@ -393,14 +393,14 @@ app.listen(PORT, HOST, () => {
   console.log(`[MCP SERVER] ALLOWED_ROOT=${runtime.getAllowedRoot()}`);
   console.log(`[MCP SERVER] MODE=${runtime.getMode()}`);
   console.log('[MCP SERVER] Auth enabled (Multi-Key mcp/admin + Pairing + OAuth 2.0 PKCE + UI Session)');
-  if (CUSTOM_PUBLIC_BASE_URL) {
-    console.log(`[MCP TUNNEL] Using custom PUBLIC_BASE_URL=${CUSTOM_PUBLIC_BASE_URL}`);
-  } else if (AUTO_TUNNEL) {
-    console.log('[MCP TUNNEL] Starting automatic public HTTPS tunnel...');
+  if (tunnelManager.getActiveProvider() === 'custom' && tunnelManager.getStatus().publicUrl) {
+    console.log(`[MCP TUNNEL] Using permanent custom URL=${tunnelManager.getStatus().publicUrl}`);
+  } else if (tunnelManager.shouldAutoStart()) {
+    console.log(`[MCP TUNNEL] Auto-starting provider=${tunnelManager.getActiveProvider()}...`);
     void tunnelManager.start().catch((err) => {
       console.error('[MCP TUNNEL] Auto-start failed:', err instanceof Error ? err.message : String(err));
     });
   } else {
-    console.log('[MCP TUNNEL] Auto-tunnel disabled (AUTO_TUNNEL=0)');
+    console.log(`[MCP TUNNEL] Auto-start skipped (provider=${tunnelManager.getActiveProvider()})`);
   }
 });

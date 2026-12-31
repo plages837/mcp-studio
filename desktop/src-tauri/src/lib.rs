@@ -8,8 +8,8 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-const APP_VERSION: &str = "1.6.1";
-const APP_BUILD: u32 = 9;
+const APP_VERSION: &str = "1.7.0";
+const APP_BUILD: u32 = 10;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -606,9 +606,12 @@ async fn apply_desktop_update(
 fn open_external_url(url: String) -> Result<String, String> {
     let clean = url.trim();
     let allowed = clean.starts_with("https://gemini.google.com/")
-        || clean.starts_with("https://aistudio.google.com/");
+        || clean.starts_with("https://aistudio.google.com/")
+        || clean.starts_with("https://tailscale.com/")
+        || clean.starts_with("https://login.tailscale.com/")
+        || clean.starts_with("https://one.dash.cloudflare.com/");
     if !allowed {
-        return Err("Разрешены только ссылки gemini.google.com и aistudio.google.com".to_string());
+        return Err("Неразрешённый внешний адрес".to_string());
     }
     let mut cmd = Command::new("cmd.exe");
     cmd.args(["/C", "start", "", clean]);

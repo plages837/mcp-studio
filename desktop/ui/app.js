@@ -47,7 +47,25 @@
     quickFolders: [],
   };
   let remoteInfo = null;
-  let tunnelState = { state: 'stopped', provider: 'cloudflare', publicUrl: null, message: null, error: null };
+  let tunnelState = {
+    state: 'stopped',
+    provider: 'quick',
+    permanent: false,
+    publicUrl: null,
+    message: null,
+    error: null,
+    actionUrl: null,
+    actionLabel: null,
+    config: {
+      provider: 'quick',
+      customPublicUrl: '',
+      cloudflarePublicUrl: '',
+      hasCloudflareToken: false,
+      tailscalePublicUrl: '',
+      autoStart: true,
+    },
+  };
+  let selectedTunnelProvider = null;
   let lastTunnelPublicUrl = null;
   let secretRevealed = false;
   let includePromptInTask = true;
@@ -353,30 +371,66 @@
     }
   }
 
+  function renderTunnelConfigUI(provider) {
+    const p = provider || tunnelState.provider || 'quick';
+    document.querySelectorAll('.tunnel-mode-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tprovider === p);
+    });
+    const tsBox = $('tunnelCfgTailscale');
+    const cfBox = $('tunnelCfgCloudflare');
+    const cuBox = $('tunnelCfgCustom');
+    if (tsBox) tsBox.hidden = p !== 'tailscale';
+    if (cfBox) cfBox.hidden = p !== 'cloudflare-token';
+    if (cuBox) cuBox.hidden = p !== 'custom';
+
+    const cfg = tunnelState.config || {};
+    const cfDomain = $('cfDomainInput');
+    const cfState = $('cfTokenState');
+    const customUrl = $('customUrlInput');
+    if (cfDomain && document.activeElement !== cfDomain && !cfDomain.value && cfg.cloudflarePublicUrl) {
+      cfDomain.value = cfg.cloudflarePublicUrl;
+    }
+    if (cfState) {
+      cfState.textContent = cfg.hasCloudflareToken ? 'сохранён' : 'не сохранён';
+    }
+    if (customUrl && document.activeElement !== customUrl && !customUrl.value && cfg.customPublicUrl) {
+      customUrl.value = cfg.customPublicUrl;
+    }
+  }
+
   function renderTunnelStatus(tunnel) {
     if (tunnel) tunnelState = { ...tunnelState, ...tunnel };
     const statusEl = $('tunnelStatus');
     const textEl = $('tunnelStatusText');
     const startBtn = $('startTunnelBtn');
     const stopBtn = $('stopTunnelBtn');
+    const actionBtn = $('tunnelActionBtn');
     const linkBox = $('tunnelLinkBox');
     const urlText = $('tunnelUrlText');
+    const permBadge = $('tunnelPermBadge');
     const hintText = $('tunnelHintText');
     const quickBtn = $('quickLinkBtn');
 
     const st = tunnelState.state || 'stopped';
+    const provider = tunnelState.provider || 'quick';
+    const isPermanent = Boolean(tunnelState.permanent ?? provider !== 'quick');
     const base = (tunnelState.publicUrl || '').replace(/\/+$/, '');
     const isPublicOnline = st === 'online' && Boolean(base) && !base.includes('127.0.0.1') && !base.includes('localhost');
     const readyGeminiUrl = isPublicOnline ? `${base}/mcp/turbo` : '';
+
+    if (!selectedTunnelProvider) {
+      selectedTunnelProvider = provider;
+    }
+    renderTunnelConfigUI(selectedTunnelProvider);
 
     if (statusEl && textEl) {
       if (st === 'online' && isPublicOnline) {
         let host = base;
         try { host = new URL(base).host; } catch {}
         statusEl.className = 'tunnel-status online';
-        textEl.textContent = tunnelState.provider === 'custom'
-          ? `Свой домен · ${host}`
-          : `Порт открыт · ${host}`;
+        textEl.textContent = isPermanent
+          ? `Постоянная · ${host}`
+          : `Временная · ${host}`;
       } else if (st === 'downloading') {
         statusEl.className = 'tunnel-status busy';
         textEl.textContent = tunnelState.message || 'Загружаем cloudflared…';
@@ -385,43 +439,69 @@
         textEl.textContent = tunnelState.message || 'Открываем порт…';
       } else if (st === 'error') {
         statusEl.className = 'tunnel-status offline';
-        textEl.textContent = tunnelState.error || tunnelState.message || 'Ошибка туннеля';
+        textEl.textContent = tunnelState.message || tunnelState.error || 'Ошибка туннеля';
       } else {
         statusEl.className = 'tunnel-status offline';
         textEl.textContent = tunnelState.message || 'Порт закрыт';
       }
     }
 
+    if (actionBtn) {
+      const hasAction = Boolean(tunnelState.actionUrl);
+      actionBtn.hidden = !hasAction;
+      if (hasAction) {
+        actionBtn.textContent = tunnelState.actionLabel || 'Открыть';
+        actionBtn.dataset.url = tunnelState.actionUrl;
+      }
+    }
+
     if (startBtn) {
       const busy = st === 'downloading' || st === 'starting';
-      startBtn.hidden = st === 'online';
+      const hideStart = st === 'online' && selectedTunnelProvider === provider;
+      startBtn.hidden = hideStart;
       startBtn.disabled = busy;
-      startBtn.textContent = busy ? 'Запуск…' : 'Открыть порт';
+      startBtn.textContent = busy
+        ? 'Запуск…'
+        : selectedTunnelProvider === 'tailscale'
+          ? 'Включить Tailscale'
+          : selectedTunnelProvider === 'cloudflare-token'
+            ? 'Подключить домен'
+            : selectedTunnelProvider === 'custom'
+              ? 'Применить URL'
+              : 'Открыть порт';
     }
     if (stopBtn) {
-      stopBtn.hidden = !(st === 'online' && tunnelState.provider !== 'custom') && st !== 'starting';
+      stopBtn.hidden = !(st === 'online' && provider !== 'custom') && st !== 'starting';
     }
     if (linkBox && urlText) {
       linkBox.hidden = !isPublicOnline;
       urlText.textContent = readyGeminiUrl || '—';
       urlText.title = readyGeminiUrl;
     }
+    if (permBadge) {
+      permBadge.className = `perm-type-badge ${isPermanent ? 'perm' : 'temp'}`;
+      permBadge.textContent = isPermanent ? 'Постоянная' : 'Временная';
+    }
     if (hintText) {
-      if (isPublicOnline && tunnelState.provider === 'cloudflare') {
-        hintText.textContent = 'Бесплатная ссылка Cloudflare активна. Скопируйте её в Gemini → Connectors → Custom.';
-      } else if (isPublicOnline && tunnelState.provider === 'custom') {
-        hintText.textContent = 'Активен ваш постоянный PUBLIC_BASE_URL из server/.env.';
+      if (isPublicOnline && isPermanent) {
+        hintText.textContent = 'Постоянная ссылка активна — вставьте её в Gemini один раз, после перезапуска она не изменится.';
+      } else if (isPublicOnline) {
+        hintText.textContent = 'Временная ссылка сменится при перезапуске. Чтобы не менять её каждый раз, выберите вкладку «Tailscale».';
       } else if (st === 'downloading') {
         hintText.textContent = 'Скачивается официальный бинарник Cloudflare (~30 МБ). Нужно только один раз.';
       } else if (st === 'error' && tunnelState.error) {
         hintText.textContent = tunnelState.error;
       } else {
-        hintText.textContent = 'При первом запуске встроенный Cloudflare Tunnel сам скачается (~30 МБ) и выдаст защищённую ссылку.';
+        hintText.textContent = 'Выберите «Tailscale» для бесплатной постоянной ссылки или «Быстрая» для запуска без регистрации.';
       }
     }
     if (quickBtn) {
       quickBtn.hidden = !isPublicOnline;
       quickBtn.dataset.url = readyGeminiUrl;
+      const labelSpan = quickBtn.querySelector('span:last-child');
+      if (labelSpan) {
+        labelSpan.textContent = isPermanent ? 'Постоянная ссылка · Копия' : 'Ссылка готова · Копировать';
+      }
     }
 
     if (base !== lastTunnelPublicUrl) {
@@ -726,14 +806,86 @@
     } catch (err) { toast(String(err)); }
   };
 
-  $('refreshRemoteBtn').onclick = () => loadRemoteInfo();
-  $('startTunnelBtn').onclick = async () => {
+  async function openSafeExternal(url) {
+    if (!url) return;
+    if (invoke) {
+      try { await invoke('open_external_url', { url }); }
+      catch (err) { toast(String(err)); }
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+
+  document.querySelectorAll('.tunnel-mode-btn').forEach((btn) => {
+    btn.onclick = () => {
+      selectedTunnelProvider = btn.dataset.tprovider;
+      renderTunnelStatus();
+    };
+  });
+
+  $('tunnelActionBtn')?.addEventListener('click', () => {
+    openSafeExternal($('tunnelActionBtn')?.dataset?.url);
+  });
+  $('openCfDashBtn')?.addEventListener('click', () => {
+    openSafeExternal('https://one.dash.cloudflare.com/');
+  });
+  $('saveCfTunnelBtn')?.addEventListener('click', async () => {
+    const cloudflarePublicUrl = ($('cfDomainInput')?.value || '').trim();
+    const tokenVal = ($('cfTokenInput')?.value || '').trim();
+    if (!cloudflarePublicUrl) return toast('Введите HTTPS-домен Cloudflare');
+    const body = { provider: 'cloudflare-token', cloudflarePublicUrl, startNow: true };
+    if (tokenVal) body.cloudflareToken = tokenVal;
     try {
-      renderTunnelStatus({ state: 'starting', message: 'Открываем порт…', error: null });
-      const res = await api('/api/tunnel/start', { method: 'POST', body: '{}' });
+      renderTunnelStatus({ state: 'starting', provider: 'cloudflare-token', message: 'Подключаем домен…', error: null });
+      const res = await api('/api/tunnel/config', { method: 'POST', body: JSON.stringify(body) });
+      if ($('cfTokenInput')) $('cfTokenInput').value = '';
+      selectedTunnelProvider = 'cloudflare-token';
       if (res.tunnel) renderTunnelStatus(res.tunnel);
       await loadRemoteInfo(true);
-      toast('Публичная ссылка готова');
+      toast('Постоянный домен подключён');
+    } catch (err) {
+      const msg = String(err.message || err);
+      renderTunnelStatus({ state: 'error', error: msg, message: msg });
+      toast(msg);
+    }
+  });
+  $('saveCustomUrlBtn')?.addEventListener('click', async () => {
+    const customPublicUrl = ($('customUrlInput')?.value || '').trim();
+    if (!customPublicUrl) return toast('Введите постоянный HTTPS-адрес');
+    try {
+      const res = await api('/api/tunnel/config', {
+        method: 'POST',
+        body: JSON.stringify({ provider: 'custom', customPublicUrl, startNow: true }),
+      });
+      selectedTunnelProvider = 'custom';
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo(true);
+      toast('Постоянная ссылка сохранена');
+    } catch (err) {
+      toast(String(err.message || err));
+    }
+  });
+
+  $('refreshRemoteBtn').onclick = () => loadRemoteInfo();
+  $('startTunnelBtn').onclick = async () => {
+    const targetProvider = selectedTunnelProvider || tunnelState.provider || 'quick';
+    if (targetProvider === 'custom') {
+      $('saveCustomUrlBtn')?.click();
+      return;
+    }
+    if (targetProvider === 'cloudflare-token' && !tunnelState.config?.hasCloudflareToken) {
+      $('saveCfTunnelBtn')?.click();
+      return;
+    }
+    try {
+      renderTunnelStatus({ state: 'starting', provider: targetProvider, message: 'Открываем порт…', error: null });
+      const res = await api('/api/tunnel/start', {
+        method: 'POST',
+        body: JSON.stringify({ provider: targetProvider }),
+      });
+      if (res.tunnel) renderTunnelStatus(res.tunnel);
+      await loadRemoteInfo(true);
+      toast(res.tunnel?.permanent ? 'Постоянная ссылка активна' : 'Публичная ссылка готова');
     } catch (err) {
       const msg = String(err.message || err);
       renderTunnelStatus({ state: 'error', error: msg, message: msg });
@@ -923,7 +1075,7 @@
   });
 
   // --- Built-in Auto-Updater (native Rust curl + PowerShell self-replace) ---
-  let localVersion = { version: '1.6.1', build: 9 };
+  let localVersion = { version: '1.7.0', build: 10 };
   let availableUpdate = null;
   let updateCountdownTimer = null;
 

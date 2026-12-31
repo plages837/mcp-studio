@@ -237,9 +237,36 @@
               <div class="step-head">
                 <span class="step-num">1</span>
                 <div>
-                  <div class="step-title">Публичная ссылка (авто-туннель HTTPS)</div>
-                  <div class="step-sub">Порт открывается сам — VPS не нужен</div>
+                  <div class="step-title">Ссылка для Gemini (постоянная или быстрая)</div>
+                  <div class="step-sub">Выберите постоянный URL, чтобы не менять его после перезапуска</div>
                 </div>
+              </div>
+              <div class="tunnel-mode-grid" role="tablist">
+                <button type="button" class="tunnel-mode-btn" data-tprovider="tailscale" role="tab">
+                  <span class="tm-title">Tailscale</span>
+                  <span class="tm-sub">Постоянная</span>
+                </button>
+                <button type="button" class="tunnel-mode-btn" data-tprovider="cloudflare-token" role="tab">
+                  <span class="tm-title">CF Домен</span>
+                  <span class="tm-sub">Постоянная</span>
+                </button>
+                <button type="button" class="tunnel-mode-btn" data-tprovider="custom" role="tab">
+                  <span class="tm-title">Свой URL</span>
+                  <span class="tm-sub">VPS / ngrok</span>
+                </button>
+                <button type="button" class="tunnel-mode-btn active" data-tprovider="quick" role="tab">
+                  <span class="tm-title">Быстрая</span>
+                  <span class="tm-sub">Временная</span>
+                </button>
+              </div>
+              <div id="tunnelCfgCustom" class="tunnel-cfg-box" hidden>
+                <input id="customUrlInput" type="url" class="tunnel-input" placeholder="https://mcp.yourdomain.com">
+                <button id="saveCustomUrlBtn" type="button" class="btn-emerald xs">Сохранить URL</button>
+              </div>
+              <div id="tunnelCfgCloudflare" class="tunnel-cfg-box" hidden>
+                <input id="cfDomainInput" type="url" class="tunnel-input" placeholder="https://mcp.yourdomain.com">
+                <input id="cfTokenInput" type="password" class="tunnel-input" placeholder="Токен Cloudflare Tunnel">
+                <button id="saveCfTunnelBtn" type="button" class="btn-emerald xs">Сохранить и подключить</button>
               </div>
               <div class="tunnel-bar" style="margin-bottom:0">
                 <div id="tunnelStatus" class="tunnel-status offline">
@@ -247,13 +274,14 @@
                   <span id="tunnelStatusText">Проверка туннеля…</span>
                 </div>
                 <div class="tunnel-actions">
+                  <a id="tunnelActionLink" class="btn-primary xs" hidden target="_blank" rel="noopener">Открыть</a>
                   <button id="startTunnelBtn" class="btn-emerald xs">Открыть порт</button>
                   <button id="stopTunnelBtn" class="btn-ghost xs" hidden>Остановить</button>
                 </div>
               </div>
               <div id="tunnelLinkBox" class="tunnel-link-box" hidden>
                 <div class="tunnel-link-meta">
-                  <span class="tunnel-link-label">Ссылка для Gemini (Turbo)</span>
+                  <span class="tunnel-link-label">Ссылка для Gemini (Turbo) <span id="tunnelPermBadge" class="perm-type-badge temp">Временная</span></span>
                   <code id="tunnelUrlText" class="tunnel-link-code">—</code>
                 </div>
                 <button id="copyTunnelUrlBtn" class="btn-emerald xs">Копия</button>

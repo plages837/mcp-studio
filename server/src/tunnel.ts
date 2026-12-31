@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -6,16 +6,47 @@ import { pipeline } from 'node:stream/promises';
 
 export type TunnelState = 'stopped' | 'downloading' | 'starting' | 'online' | 'error';
 
-export type TunnelProvider = 'cloudflare' | 'custom';
+export type TunnelProvider = 'quick' | 'tailscale' | 'cloudflare-token' | 'custom';
+
+export interface TunnelConfigFile {
+  provider: TunnelProvider;
+  customPublicUrl?: string;
+  cloudflareToken?: string;
+  cloudflarePublicUrl?: string;
+  tailscalePublicUrl?: string;
+  autoStart: boolean;
+}
+
+export interface TunnelPublicConfig {
+  provider: TunnelProvider;
+  customPublicUrl: string;
+  cloudflarePublicUrl: string;
+  hasCloudflareToken: boolean;
+  tailscalePublicUrl: string;
+  autoStart: boolean;
+}
 
 export interface TunnelStatus {
   state: TunnelState;
   provider: TunnelProvider;
   publicUrl: string | null;
+  permanent: boolean;
   startedAt: string | null;
   error: string | null;
   message: string | null;
+  actionUrl: string | null;
+  actionLabel: string | null;
   binaryReady: boolean;
+  tailscaleInstalled: boolean;
+  config: TunnelPublicConfig;
+}
+
+export interface TunnelConfigPatch {
+  provider?: unknown;
+  customPublicUrl?: unknown;
+  cloudflareToken?: unknown;
+  cloudflarePublicUrl?: unknown;
+  autoStart?: unknown;
 }
 
 export interface TunnelManagerOptions {
@@ -28,18 +59,18 @@ export interface TunnelManagerOptions {
 }
 
 const TRYCLOUDFLARE_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
+const TAILSCALE_ACTION_URL_RE = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/i;
+const CF_TOKEN_RE = /^[A-Za-z0-9+/_=-]{40,}$/;
 const MIN_BINARY_BYTES = 5 * 1024 * 1024;
 const START_TIMEOUT_MS = 35_000;
+const VALID_PROVIDERS = new Set<TunnelProvider>(['quick', 'tailscale', 'cloudflare-token', 'custom']);
 
 function getBinaryFilename(): string {
   return process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
 }
 
 function getDownloadUrl(): string | null {
-  const { platform, arch } = process.platform === 'win32'
-    ? { platform: 'win32', arch: process.arch }
-    : { platform: process.platform, arch: process.arch };
-
+  const { platform, arch } = { platform: process.platform, arch: process.arch };
   if (platform === 'win32') {
     return arch === 'arm64'
       ? 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-386.exe'
@@ -92,47 +123,145 @@ export function normalizeCustomPublicUrl(raw: string | undefined): string | unde
   }
 }
 
+function runExecFile(
+  file: string,
+  args: string[],
+  timeoutMs = 20_000
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      file,
+      args,
+      { timeout: timeoutMs, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        const exitCode = err && typeof (err as { code?: unknown }).code === 'number'
+          ? (err as { code: number }).code
+          : err
+            ? 1
+            : 0;
+        resolve({
+          code: exitCode,
+          stdout: String(stdout || ''),
+          stderr: String(stderr || ''),
+        });
+      }
+    );
+  });
+}
+
 export class TunnelManager {
   private readonly projectDir: string;
   private readonly localPort: number;
-  private readonly customPublicUrl?: string;
+  private readonly configPath: string;
   private readonly onPublicUrlChange: (url: string | undefined) => void;
   private readonly onStatusChange: (status: TunnelStatus) => void;
 
+  private config: TunnelConfigFile;
   private child: ChildProcess | null = null;
   private startingPromise: Promise<TunnelStatus> | null = null;
   private intentionalStop = false;
-  private state: TunnelState;
-  private provider: TunnelProvider;
-  private publicUrl: string | null;
-  private startedAt: string | null;
+  private state: TunnelState = 'stopped';
+  private publicUrl: string | null = null;
+  private startedAt: string | null = null;
   private error: string | null = null;
   private message: string | null = null;
+  private actionUrl: string | null = null;
+  private actionLabel: string | null = null;
   private cachedBinaryPath: string | null = null;
+  private cachedTailscalePath: string | null = null;
 
   constructor(options: TunnelManagerOptions) {
     this.projectDir = options.projectDir;
     this.localPort = options.localPort;
-    this.customPublicUrl = normalizeCustomPublicUrl(options.customPublicUrl);
+    this.configPath = path.join(options.projectDir, 'data', 'tunnel-config.json');
     this.onPublicUrlChange = options.onPublicUrlChange;
     this.onStatusChange = options.onStatusChange;
 
-    if (this.customPublicUrl) {
+    this.config = this.loadConfig(options.customPublicUrl, options.autoStart);
+    this.cachedBinaryPath = this.findExistingBinary();
+    this.cachedTailscalePath = this.findTailscaleExe();
+
+    if (this.config.provider === 'custom' && this.config.customPublicUrl) {
       this.state = 'online';
-      this.provider = 'custom';
-      this.publicUrl = this.customPublicUrl;
+      this.publicUrl = this.config.customPublicUrl;
       this.startedAt = new Date().toISOString();
-      this.message = 'Используется свой PUBLIC_BASE_URL';
+      this.message = 'Постоянная своя ссылка активна';
+      this.onPublicUrlChange(this.config.customPublicUrl);
+    } else if (this.config.provider === 'tailscale') {
+      this.publicUrl = this.config.tailscalePublicUrl || null;
+      this.message = 'Постоянная ссылка через Tailscale Funnel';
+    } else if (this.config.provider === 'cloudflare-token') {
+      this.publicUrl = this.config.cloudflarePublicUrl || null;
+      this.message = this.config.cloudflareToken
+        ? 'Постоянный туннель Cloudflare готов'
+        : 'Укажите токен и домен Cloudflare';
     } else {
-      this.state = 'stopped';
-      this.provider = 'cloudflare';
-      this.publicUrl = null;
-      this.startedAt = null;
-      this.message = options.autoStart ? 'Готов к автозапуску туннеля' : 'Порт закрыт';
+      this.message = this.config.autoStart ? 'Готов к автозапуску туннеля' : 'Порт закрыт';
     }
 
-    this.cachedBinaryPath = this.findExistingBinary();
     this.registerExitHooks();
+  }
+
+  private loadConfig(envCustomUrl: string | undefined, envAutoStart: boolean): TunnelConfigFile {
+    const normalizedEnvUrl = normalizeCustomPublicUrl(envCustomUrl);
+    if (fs.existsSync(this.configPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(this.configPath, 'utf8')) as Partial<TunnelConfigFile>;
+        const provider: TunnelProvider =
+          parsed.provider && VALID_PROVIDERS.has(parsed.provider)
+            ? parsed.provider
+            : normalizedEnvUrl
+              ? 'custom'
+              : 'quick';
+        return {
+          provider,
+          customPublicUrl: normalizeCustomPublicUrl(parsed.customPublicUrl) || normalizedEnvUrl,
+          cloudflareToken: typeof parsed.cloudflareToken === 'string' && CF_TOKEN_RE.test(parsed.cloudflareToken.trim())
+            ? parsed.cloudflareToken.trim()
+            : undefined,
+          cloudflarePublicUrl: normalizeCustomPublicUrl(parsed.cloudflarePublicUrl),
+          tailscalePublicUrl: normalizeCustomPublicUrl(parsed.tailscalePublicUrl),
+          autoStart: typeof parsed.autoStart === 'boolean' ? parsed.autoStart : envAutoStart,
+        };
+      } catch {
+        // fall through to defaults
+      }
+    }
+    if (normalizedEnvUrl) {
+      return {
+        provider: 'custom',
+        customPublicUrl: normalizedEnvUrl,
+        autoStart: true,
+      };
+    }
+    return {
+      provider: 'quick',
+      autoStart: envAutoStart,
+    };
+  }
+
+  private saveConfig(): void {
+    try {
+      fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
+      const tmp = `${this.configPath}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(this.config, null, 2), 'utf8');
+      fs.renameSync(tmp, this.configPath);
+    } catch (err) {
+      console.warn('[MCP TUNNEL] Failed to save tunnel-config.json:', err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  shouldAutoStart(): boolean {
+    if (!this.config.autoStart) return false;
+    if (this.config.provider === 'custom') return false;
+    if (this.config.provider === 'cloudflare-token') {
+      return Boolean(this.config.cloudflareToken && this.config.cloudflarePublicUrl);
+    }
+    return true;
+  }
+
+  getActiveProvider(): TunnelProvider {
+    return this.config.provider;
   }
 
   private registerExitHooks(): void {
@@ -181,20 +310,180 @@ export class TunnelManager {
     }
   }
 
+  private findTailscaleExe(): string | null {
+    try {
+      execFileSync('tailscale', ['version'], {
+        stdio: 'ignore',
+        timeout: 3000,
+        windowsHide: true,
+      });
+      return 'tailscale';
+    } catch {
+      // check common install paths
+    }
+    const candidates =
+      process.platform === 'win32'
+        ? [
+            'C:\\Program Files\\Tailscale\\tailscale.exe',
+            'C:\\Program Files (x86)\\Tailscale\\tailscale.exe',
+          ]
+        : process.platform === 'darwin'
+          ? ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/opt/homebrew/bin/tailscale', '/usr/local/bin/tailscale']
+          : ['/usr/bin/tailscale', '/usr/local/bin/tailscale'];
+    for (const c of candidates) {
+      if (fs.existsSync(c)) return c;
+    }
+    return null;
+  }
+
+  getPublicConfig(): TunnelPublicConfig {
+    return {
+      provider: this.config.provider,
+      customPublicUrl: this.config.customPublicUrl || '',
+      cloudflarePublicUrl: this.config.cloudflarePublicUrl || '',
+      hasCloudflareToken: Boolean(this.config.cloudflareToken),
+      tailscalePublicUrl: this.config.tailscalePublicUrl || '',
+      autoStart: this.config.autoStart,
+    };
+  }
+
   getStatus(): TunnelStatus {
+    const provider = this.config.provider;
     return {
       state: this.state,
-      provider: this.provider,
+      provider,
       publicUrl: this.publicUrl,
+      permanent: provider !== 'quick',
       startedAt: this.startedAt,
       error: this.error,
       message: this.message,
+      actionUrl: this.actionUrl,
+      actionLabel: this.actionLabel,
       binaryReady: Boolean(this.cachedBinaryPath || this.findExistingBinary()),
+      tailscaleInstalled: Boolean(this.cachedTailscalePath || this.findTailscaleExe()),
+      config: this.getPublicConfig(),
     };
   }
 
   private emitStatus(): void {
     this.onStatusChange(this.getStatus());
+  }
+
+  private killChildOnly(): void {
+    if (this.child) {
+      this.intentionalStop = true;
+      try {
+        this.child.kill();
+      } catch {
+        // ignore
+      }
+      this.child = null;
+    }
+  }
+
+  async updateConfig(patch: TunnelConfigPatch): Promise<TunnelStatus> {
+    const next: TunnelConfigFile = { ...this.config };
+    const prevProvider = this.config.provider;
+
+    if (patch.provider !== undefined) {
+      const p = String(patch.provider) as TunnelProvider;
+      if (!VALID_PROVIDERS.has(p)) {
+        throw new Error('Неизвестный режим ссылки. Ожидается: tailscale, cloudflare-token, custom или quick.');
+      }
+      next.provider = p;
+    }
+
+    if (patch.customPublicUrl !== undefined) {
+      const raw = String(patch.customPublicUrl || '').trim();
+      if (!raw) {
+        next.customPublicUrl = undefined;
+      } else {
+        const norm = normalizeCustomPublicUrl(raw);
+        if (!norm) {
+          throw new Error('Укажите корректный URL (например, https://mcp.yourdomain.com)');
+        }
+        next.customPublicUrl = norm;
+      }
+    }
+
+    if (patch.cloudflarePublicUrl !== undefined) {
+      const raw = String(patch.cloudflarePublicUrl || '').trim();
+      if (!raw) {
+        next.cloudflarePublicUrl = undefined;
+      } else {
+        const norm = normalizeCustomPublicUrl(raw);
+        if (!norm || !norm.startsWith('https://')) {
+          throw new Error('Укажите постоянный HTTPS-домен Cloudflare (например, https://mcp.yourdomain.com)');
+        }
+        next.cloudflarePublicUrl = norm;
+      }
+    }
+
+    if (patch.cloudflareToken !== undefined) {
+      const raw = String(patch.cloudflareToken || '').trim();
+      if (!raw) {
+        // empty string leaves existing token unless explicitly cleared? If provider changed to non-token, ignore.
+        if (patch.cloudflareToken === null) next.cloudflareToken = undefined;
+      } else {
+        if (!CF_TOKEN_RE.test(raw)) {
+          throw new Error('Неверный формат токена Cloudflare Tunnel (скопируйте значение после --token)');
+        }
+        next.cloudflareToken = raw;
+      }
+    }
+
+    if (patch.autoStart !== undefined) {
+      next.autoStart = Boolean(patch.autoStart);
+    }
+
+    const providerChanged = prevProvider !== next.provider;
+    if (providerChanged) {
+      this.killChildOnly();
+      if (prevProvider === 'tailscale') {
+        void this.disableTailscaleFunnel();
+      }
+      this.error = null;
+      this.actionUrl = null;
+      this.actionLabel = null;
+      this.startedAt = null;
+    }
+
+    this.config = next;
+    this.saveConfig();
+
+    if (this.config.provider === 'custom') {
+      if (this.config.customPublicUrl) {
+        this.state = 'online';
+        this.publicUrl = this.config.customPublicUrl;
+        this.startedAt = new Date().toISOString();
+        this.error = null;
+        this.message = 'Постоянная своя ссылка активна';
+        this.onPublicUrlChange(this.config.customPublicUrl);
+      } else {
+        this.state = 'stopped';
+        this.publicUrl = null;
+        this.message = 'Укажите постоянный HTTPS-адрес (VPS / ngrok / домен)';
+        this.onPublicUrlChange(undefined);
+      }
+    } else if (providerChanged) {
+      this.state = 'stopped';
+      this.publicUrl =
+        this.config.provider === 'tailscale'
+          ? this.config.tailscalePublicUrl || null
+          : this.config.provider === 'cloudflare-token'
+            ? this.config.cloudflarePublicUrl || null
+            : null;
+      this.message =
+        this.config.provider === 'tailscale'
+          ? 'Нажмите «Включить», чтобы получить постоянный адрес *.ts.net'
+          : this.config.provider === 'cloudflare-token'
+            ? 'Укажите домен + токен и нажмите «Подключить»'
+            : 'Нажмите «Открыть порт» для временной ссылки';
+      this.onPublicUrlChange(undefined);
+    }
+
+    this.emitStatus();
+    return this.getStatus();
   }
 
   private async findOrDownloadCloudflared(): Promise<string> {
@@ -219,8 +508,9 @@ export class TunnelManager {
     const tmpPath = `${targetPath}.tmp`;
 
     this.state = 'downloading';
-    this.provider = 'cloudflare';
     this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
     this.message = 'Загружаем cloudflared (один раз)…';
     this.emitStatus();
     console.log(`[MCP TUNNEL] Downloading cloudflared from ${downloadUrl}`);
@@ -236,7 +526,6 @@ export class TunnelManager {
     try {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
       const out = fs.createWriteStream(tmpPath);
-      // Convert Web ReadableStream to Node Readable stream
       const readable = Readable.fromWeb(res.body as unknown as import('node:stream/web').ReadableStream);
       await pipeline(readable, out);
 
@@ -260,24 +549,228 @@ export class TunnelManager {
     }
   }
 
-  async start(): Promise<TunnelStatus> {
-    if (this.child && this.state === 'online' && this.publicUrl) {
-      return this.getStatus();
-    }
-    if (this.startingPromise) {
-      return this.startingPromise;
-    }
-
-    this.startingPromise = this.startInternal().finally(() => {
-      this.startingPromise = null;
-    });
-    return this.startingPromise;
+  private async disableTailscaleFunnel(): Promise<void> {
+    const exe = this.cachedTailscalePath || this.findTailscaleExe();
+    if (!exe) return;
+    await runExecFile(exe, ['funnel', '--https=443', 'off'], 10_000);
   }
 
-  private async startInternal(): Promise<TunnelStatus> {
-    this.intentionalStop = false;
+  private async startTailscale(): Promise<TunnelStatus> {
     this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
+    this.state = 'starting';
+    this.message = 'Проверяем Tailscale…';
+    this.emitStatus();
 
+    const exe = this.findTailscaleExe();
+    this.cachedTailscalePath = exe;
+    if (!exe) {
+      const msg = 'Tailscale не установлен. Установите его один раз (бесплатно) — и ссылка больше никогда не изменится.';
+      this.state = 'error';
+      this.error = msg;
+      this.message = msg;
+      this.actionUrl = 'https://tailscale.com/download';
+      this.actionLabel = 'Скачать Tailscale';
+      this.emitStatus();
+      throw new Error(msg);
+    }
+
+    const statusRes = await runExecFile(exe, ['status', '--json'], 10_000);
+    let dnsName = '';
+    let authUrl = '';
+    let backendState = '';
+    try {
+      const parsed = JSON.parse(statusRes.stdout || '{}') as {
+        BackendState?: string;
+        AuthURL?: string;
+        Self?: { DNSName?: string };
+      };
+      backendState = String(parsed.BackendState || '');
+      authUrl = String(parsed.AuthURL || '');
+      dnsName = String(parsed.Self?.DNSName || '').replace(/\.+$/, '');
+    } catch {
+      // ignore parse error
+    }
+
+    if (backendState !== 'Running' || !dnsName) {
+      const msg = authUrl
+        ? 'Войдите в аккаунт Tailscale по ссылке ниже, затем нажмите «Открыть порт».'
+        : 'Запустите Tailscale и войдите в аккаунт (бесплатный тариф), затем нажмите «Открыть порт».';
+      this.state = 'error';
+      this.error = msg;
+      this.message = msg;
+      this.actionUrl = authUrl || 'https://login.tailscale.com/';
+      this.actionLabel = authUrl ? 'Войти в Tailscale' : 'Открыть Tailscale';
+      this.emitStatus();
+      throw new Error(msg);
+    }
+
+    const permanentUrl = `https://${dnsName}`;
+    this.message = `Включаем постоянный HTTPS для ${dnsName}…`;
+    this.emitStatus();
+
+    let funnelRes = await runExecFile(
+      exe,
+      ['funnel', '--bg', '--yes', `http://127.0.0.1:${this.localPort}`],
+      20_000
+    );
+    let combined = `${funnelRes.stdout}\n${funnelRes.stderr}`.trim();
+    if (funnelRes.code !== 0 && /unknown flag|flag provided/i.test(combined)) {
+      funnelRes = await runExecFile(exe, ['funnel', '--bg', String(this.localPort)], 20_000);
+      combined = `${funnelRes.stdout}\n${funnelRes.stderr}`.trim();
+    }
+
+    if (funnelRes.code !== 0) {
+      const enableMatch = combined.match(TAILSCALE_ACTION_URL_RE);
+      if (enableMatch) {
+        const msg = 'Один раз разрешите Funnel в панели Tailscale по кнопке ниже, затем нажмите «Открыть порт».';
+        this.state = 'error';
+        this.error = msg;
+        this.message = msg;
+        this.actionUrl = enableMatch[0];
+        this.actionLabel = 'Включить Funnel в Tailscale';
+        this.emitStatus();
+        throw new Error(msg);
+      }
+      const msg = combined ? `Ошибка Tailscale Funnel: ${combined.slice(0, 220)}` : 'Не удалось включить Tailscale Funnel';
+      this.state = 'error';
+      this.error = msg;
+      this.message = msg;
+      this.emitStatus();
+      throw new Error(msg);
+    }
+
+    this.config.tailscalePublicUrl = permanentUrl;
+    this.saveConfig();
+    this.state = 'online';
+    this.publicUrl = permanentUrl;
+    this.startedAt = new Date().toISOString();
+    this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
+    this.message = `Постоянная ссылка активна · ${dnsName}`;
+    this.onPublicUrlChange(permanentUrl);
+    this.emitStatus();
+    console.log(`[MCP TUNNEL] Tailscale Funnel online (permanent): ${permanentUrl}`);
+    console.log(`[MCP TUNNEL] Gemini URL (Turbo): ${permanentUrl}/mcp/turbo`);
+    return this.getStatus();
+  }
+
+  private async startCloudflareNamed(): Promise<TunnelStatus> {
+    const token = this.config.cloudflareToken;
+    const publicUrl = this.config.cloudflarePublicUrl;
+    if (!token || !publicUrl) {
+      const msg = 'Введите постоянный HTTPS-домен и токен Cloudflare Tunnel, затем сохраните.';
+      this.state = 'error';
+      this.error = msg;
+      this.message = msg;
+      this.actionUrl = 'https://one.dash.cloudflare.com/';
+      this.actionLabel = 'Открыть Cloudflare Zero Trust';
+      this.emitStatus();
+      throw new Error(msg);
+    }
+
+    const binary = await this.findOrDownloadCloudflared();
+    this.state = 'starting';
+    this.publicUrl = publicUrl;
+    this.startedAt = null;
+    this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
+    this.message = `Подключаем постоянный домен ${new URL(publicUrl).host}…`;
+    this.emitStatus();
+    console.log(`[MCP TUNNEL] Starting Cloudflare Named Tunnel for ${publicUrl}`);
+
+    return new Promise<TunnelStatus>((resolve, reject) => {
+      let settled = false;
+      let lastLogLine = '';
+
+      const child = spawn(
+        binary,
+        ['tunnel', '--no-autoupdate', 'run', '--protocol', 'http2', '--token', token],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+      this.child = child;
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        this.killChildOnly();
+        const msg = 'Таймаут подключения Cloudflare Named Tunnel (35с). Проверьте токен и интернет.';
+        this.state = 'error';
+        this.error = msg;
+        this.message = msg;
+        this.onPublicUrlChange(undefined);
+        this.emitStatus();
+        reject(new Error(msg));
+      }, START_TIMEOUT_MS);
+
+      const handleChunk = (chunk: Buffer) => {
+        const text = chunk.toString('utf8');
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length) {
+          lastLogLine = lines[lines.length - 1].slice(0, 200);
+        }
+        if (/Registered tunnel connection/i.test(text) && !settled) {
+          settled = true;
+          clearTimeout(timer);
+          this.state = 'online';
+          this.publicUrl = publicUrl;
+          this.startedAt = new Date().toISOString();
+          this.error = null;
+          this.message = `Постоянная ссылка активна · ${new URL(publicUrl).host}`;
+          this.onPublicUrlChange(publicUrl);
+          this.emitStatus();
+          console.log(`[MCP TUNNEL] Cloudflare Named Tunnel online (permanent): ${publicUrl}`);
+          resolve(this.getStatus());
+        }
+      };
+
+      child.stdout?.on('data', handleChunk);
+      child.stderr?.on('data', handleChunk);
+
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        if (this.child === child) this.child = null;
+        if (!settled) {
+          settled = true;
+          const msg = `Ошибка запуска cloudflared: ${err.message}`;
+          this.state = 'error';
+          this.error = msg;
+          this.message = msg;
+          this.onPublicUrlChange(undefined);
+          this.emitStatus();
+          reject(new Error(msg));
+        }
+      });
+
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (this.child === child) this.child = null;
+        if (this.intentionalStop) {
+          this.intentionalStop = false;
+          return;
+        }
+        const safeLine = lastLogLine.replace(token, '[HIDDEN]');
+        const msg = safeLine
+          ? `Cloudflare Tunnel остановился (код ${code ?? '?'}): ${safeLine}`
+          : `Cloudflare Tunnel остановился (код ${code ?? '?'})`;
+        this.state = 'error';
+        this.error = msg;
+        this.message = 'Связь с туннелем прервана — проверьте токен и нажмите «Открыть порт»';
+        this.startedAt = null;
+        this.onPublicUrlChange(undefined);
+        this.emitStatus();
+        if (!settled) {
+          settled = true;
+          reject(new Error(msg));
+        }
+      });
+    });
+  }
+
+  private async startQuickTunnel(): Promise<TunnelStatus> {
     let binary: string;
     try {
       binary = await this.findOrDownloadCloudflared();
@@ -287,15 +780,16 @@ export class TunnelManager {
       this.error = msg;
       this.message = msg;
       this.emitStatus();
-      console.error(`[MCP TUNNEL] Binary error: ${msg}`);
       throw new Error(msg);
     }
 
     this.state = 'starting';
-    this.provider = 'cloudflare';
     this.publicUrl = null;
     this.startedAt = null;
-    this.message = 'Открываем публичный HTTPS-порт…';
+    this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
+    this.message = 'Открываем временный HTTPS-порт…';
     this.emitStatus();
 
     const localTarget = `http://127.0.0.1:${this.localPort}`;
@@ -314,19 +808,12 @@ export class TunnelManager {
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
-        this.intentionalStop = true;
-        try {
-          child.kill();
-        } catch {
-          // ignore
-        }
-        this.child = null;
+        this.killChildOnly();
         const msg = 'Таймаут запуска Cloudflare Tunnel (35с). Проверьте доступ в интернет.';
         this.state = 'error';
         this.error = msg;
         this.message = msg;
-        this.publicUrl = this.customPublicUrl || null;
-        this.onPublicUrlChange(this.customPublicUrl);
+        this.onPublicUrlChange(undefined);
         this.emitStatus();
         reject(new Error(msg));
       }, START_TIMEOUT_MS);
@@ -343,15 +830,13 @@ export class TunnelManager {
           clearTimeout(timer);
           const url = match[0].replace(/\/+$/, '');
           this.state = 'online';
-          this.provider = 'cloudflare';
           this.publicUrl = url;
           this.startedAt = new Date().toISOString();
           this.error = null;
-          this.message = `Порт открыт · ${new URL(url).host}`;
+          this.message = `Временная ссылка · ${new URL(url).host}`;
           this.onPublicUrlChange(url);
           this.emitStatus();
-          console.log(`[MCP TUNNEL] Online: ${url}`);
-          console.log(`[MCP TUNNEL] Gemini URL (Turbo): ${url}/mcp/turbo`);
+          console.log(`[MCP TUNNEL] Quick Tunnel online: ${url}`);
           resolve(this.getStatus());
         }
       };
@@ -362,14 +847,13 @@ export class TunnelManager {
       child.on('error', (err) => {
         clearTimeout(timer);
         if (this.child === child) this.child = null;
-        const msg = `Ошибка запуска cloudflared: ${err.message}`;
         if (!settled) {
           settled = true;
+          const msg = `Ошибка запуска cloudflared: ${err.message}`;
           this.state = 'error';
           this.error = msg;
           this.message = msg;
-          this.publicUrl = this.customPublicUrl || null;
-          this.onPublicUrlChange(this.customPublicUrl);
+          this.onPublicUrlChange(undefined);
           this.emitStatus();
           reject(new Error(msg));
         }
@@ -378,66 +862,106 @@ export class TunnelManager {
       child.on('close', (code) => {
         clearTimeout(timer);
         if (this.child === child) this.child = null;
-        const wasIntentional = this.intentionalStop;
-        this.intentionalStop = false;
-
-        if (wasIntentional) {
+        if (this.intentionalStop) {
+          this.intentionalStop = false;
           return;
         }
-
         const isRateLimit = /status 429|10000.*Tunnelstore/i.test(lastLogLine);
         const msg = isRateLimit
-          ? 'Слишком частые запуски Quick Tunnel (лимит Cloudflare 429). Подождите 2–3 минуты или укажите свой PUBLIC_BASE_URL.'
+          ? 'Лимит Cloudflare Quick Tunnel (429). Подождите 2–3 минуты или переключитесь на постоянную ссылку Tailscale Funnel.'
           : lastLogLine
             ? `Туннель остановился (код ${code ?? '?'}): ${lastLogLine}`
             : `Туннель остановился (код ${code ?? '?'})`;
-
+        this.state = 'error';
+        this.error = msg;
+        this.message = isRateLimit ? 'Лимит Cloudflare (429) — выберите Tailscale Funnel' : 'Связь с туннелем прервана';
+        this.publicUrl = null;
+        this.startedAt = null;
+        this.onPublicUrlChange(undefined);
+        this.emitStatus();
         if (!settled) {
           settled = true;
-          this.state = 'error';
-          this.error = msg;
-          this.message = msg;
-          this.publicUrl = this.customPublicUrl || null;
-          this.onPublicUrlChange(this.customPublicUrl);
-          this.emitStatus();
           reject(new Error(msg));
-        } else {
-          this.state = 'error';
-          this.error = msg;
-          this.message = 'Связь с туннелем прервана — нажмите «Открыть порт»';
-          this.publicUrl = this.customPublicUrl || null;
-          this.startedAt = null;
-          this.onPublicUrlChange(this.customPublicUrl);
-          this.emitStatus();
-          console.warn(`[MCP TUNNEL] Exited unexpectedly: ${msg}`);
         }
       });
     });
   }
 
-  stop(): TunnelStatus {
-    this.intentionalStop = true;
-    if (this.child) {
-      try {
-        this.child.kill();
-      } catch {
-        // ignore
-      }
-      this.child = null;
+  async start(overrideProvider?: TunnelProvider): Promise<TunnelStatus> {
+    if (overrideProvider && overrideProvider !== this.config.provider) {
+      await this.updateConfig({ provider: overrideProvider });
     }
-    if (this.customPublicUrl) {
+    if (this.state === 'online' && this.publicUrl && (this.config.provider === 'custom' || this.config.provider === 'tailscale' || this.child)) {
+      return this.getStatus();
+    }
+    if (this.startingPromise) {
+      return this.startingPromise;
+    }
+
+    this.startingPromise = this.startInternal().finally(() => {
+      this.startingPromise = null;
+    });
+    return this.startingPromise;
+  }
+
+  private async startInternal(): Promise<TunnelStatus> {
+    this.intentionalStop = false;
+    this.error = null;
+    this.actionUrl = null;
+    this.actionLabel = null;
+
+    switch (this.config.provider) {
+      case 'custom': {
+        if (!this.config.customPublicUrl) {
+          const msg = 'Введите свой постоянный HTTPS-адрес и нажмите «Сохранить».';
+          this.state = 'error';
+          this.error = msg;
+          this.message = msg;
+          this.emitStatus();
+          throw new Error(msg);
+        }
+        this.state = 'online';
+        this.publicUrl = this.config.customPublicUrl;
+        this.startedAt = new Date().toISOString();
+        this.message = 'Постоянная своя ссылка активна';
+        this.onPublicUrlChange(this.config.customPublicUrl);
+        this.emitStatus();
+        return this.getStatus();
+      }
+      case 'tailscale':
+        return this.startTailscale();
+      case 'cloudflare-token':
+        return this.startCloudflareNamed();
+      case 'quick':
+      default:
+        return this.startQuickTunnel();
+    }
+  }
+
+  stop(): TunnelStatus {
+    const prev = this.config.provider;
+    this.killChildOnly();
+    if (prev === 'tailscale') {
+      void this.disableTailscaleFunnel();
+    }
+    if (prev === 'custom' && this.config.customPublicUrl) {
       this.state = 'online';
-      this.provider = 'custom';
-      this.publicUrl = this.customPublicUrl;
+      this.publicUrl = this.config.customPublicUrl;
       this.error = null;
-      this.message = 'Используется свой PUBLIC_BASE_URL';
-      this.onPublicUrlChange(this.customPublicUrl);
+      this.message = 'Постоянная своя ссылка активна';
+      this.onPublicUrlChange(this.config.customPublicUrl);
     } else {
       this.state = 'stopped';
-      this.provider = 'cloudflare';
-      this.publicUrl = null;
+      this.publicUrl =
+        prev === 'tailscale'
+          ? this.config.tailscalePublicUrl || null
+          : prev === 'cloudflare-token'
+            ? this.config.cloudflarePublicUrl || null
+            : null;
       this.startedAt = null;
       this.error = null;
+      this.actionUrl = null;
+      this.actionLabel = null;
       this.message = 'Порт закрыт';
       this.onPublicUrlChange(undefined);
     }

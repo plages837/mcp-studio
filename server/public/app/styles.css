@@ -1385,3 +1385,68 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---------- v1.7.0 Permanent Tunnel Mode Switcher ---------- */
+.tunnel-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.tunnel-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-recessed);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.tunnel-mode-btn.active {
+  background: color-mix(in srgb, var(--add) 14%, var(--surface-elev));
+  border-color: rgba(52, 211, 153, 0.48);
+  color: var(--text);
+}
+.tm-title { font-size: 11.5px; font-weight: 700; line-height: 1.15; }
+.tm-sub { font-size: 9.5px; color: var(--text-muted); line-height: 1.15; }
+.tunnel-mode-btn.active .tm-sub { color: #6ee7b7; }
+.tunnel-cfg-box {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(7, 11, 19, 0.72);
+  border: 1px solid var(--hairline);
+}
+.tunnel-cfg-box[hidden] { display: none; }
+.tunnel-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: #060912;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  outline: none;
+}
+.perm-type-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 9px;
+  font-weight: 700;
+}
+.perm-type-badge.perm { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.42); }
+.perm-type-badge.temp { background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.4); }
+@media (max-width: 560px) {
+  .tunnel-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
